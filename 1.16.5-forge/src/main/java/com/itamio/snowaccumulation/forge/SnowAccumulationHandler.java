@@ -336,7 +336,7 @@ public final class SnowAccumulationHandler {
                         originLogs++;
                         System.out.println("[Snow Accumulation][test] origin x=" + x + " z=" + z + " y=" + y
                                 + " temp=" + temperature + " sky=" + world.canSeeSky(pos)
-                                + " biome=" + world.getBiome(pos) + " surface=" + world.getBlockState(pos.down()));
+                                + " biome=" + world.getBiome(pos) + " surface=" + world.getBlockState(pos.offset(0, -1, 0)));
                     }
                     if (temperature <= 0.15F && world.canSeeSky(pos)) {
                         return pos;
