@@ -328,7 +328,7 @@ public final class SnowAccumulationHandler {
     private static BlockPos findSnowyColumn(ServerWorld world, BlockPos origin) {
         int originChunkX = origin.getX() >> 4;
         int originChunkZ = origin.getZ() >> 4;
-        for (int radius = 0; radius <= 4; radius++) {
+        for (int radius = 0; radius <= 16; radius++) {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     int x = ((originChunkX + dx) << 4) + 8;
