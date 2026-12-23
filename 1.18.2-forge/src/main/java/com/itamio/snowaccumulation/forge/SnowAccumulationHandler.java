@@ -25,6 +25,7 @@ public final class SnowAccumulationHandler {
     private static boolean testFinished = false;
     private static int testElapsed = 0;
     private static int testBaseline = -1;
+    private static int testLast = -1;
     private static int originLogs = 0;
 
     private SnowAccumulationHandler() {
