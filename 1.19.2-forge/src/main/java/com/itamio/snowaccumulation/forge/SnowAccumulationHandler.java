@@ -205,62 +205,10 @@ public final class SnowAccumulationHandler {
     }
 
     private static float getBiomeTemperature(ServerLevel world, BlockPos pos) {
-        try {
-            Object biomeReference = world.getBiome(pos);
-            Object biome = unwrapBiome(biomeReference);
-            if (biome == null) {
-                return 1.0F;
-            }
-
-            Float positional = invokeTemperatureMethod(biome, pos);
-            if (positional != null) {
-                return positional.floatValue();
-            }
-
-            Float basic = invokeTemperatureMethod(biome, null);
-            if (basic != null) {
-                return basic.floatValue();
-            }
-        } catch (ReflectiveOperationException exception) {
-            System.err.println("[Snow Accumulation] Biome temperature lookup failed: " + exception);
-        }
-        return 1.0F;
-    }
-
-    private static Object unwrapBiome(Object biomeReference) throws ReflectiveOperationException {
-        if (biomeReference == null) {
-            return null;
-        }
-        try {
-            Method valueMethod = biomeReference.getClass().getMethod("value");
-            return valueMethod.invoke(biomeReference);
-        } catch (NoSuchMethodException ignored) {
-            return biomeReference;
-        }
-    }
-
-    private static Float invokeTemperatureMethod(Object biome, BlockPos pos) throws ReflectiveOperationException {
-        Method[] methods = biome.getClass().getMethods();
-        for (int index = 0; index < methods.length; index++) {
-            Method method = methods[index];
-            if (!"getTemperature".equals(method.getName())) {
-                continue;
-            }
-            Class<?> returnType = method.getReturnType();
-            if (returnType != Float.TYPE && returnType != Float.class) {
-                continue;
-            }
-            Class<?>[] parameterTypes = method.getParameterTypes();
-            if (parameterTypes.length == 1 && pos != null && parameterTypes[0].isAssignableFrom(pos.getClass())) {
-                Object result = method.invoke(biome, pos);
-                return result instanceof Float ? (Float) result : Float.valueOf(((Number) result).floatValue());
-            }
-            if (parameterTypes.length == 0) {
-                Object result = method.invoke(biome);
-                return result instanceof Float ? (Float) result : Float.valueOf(((Number) result).floatValue());
-            }
-        }
-        return null;
+        // Direct call - no reflection. In production Forge the runtime is SRG-remapped,
+        // so reflective lookups by Mojang names (getTemperature/value) silently failed
+        // and the fallback 1.0F rejected every column: snow never accumulated.
+        return world.getBiome(pos).value().getTemperature(pos);
     }
 
     // ------------------------------------------------------------------
