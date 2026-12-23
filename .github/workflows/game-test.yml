@@ -66,7 +66,8 @@ jobs:
         run: |
           set -euo pipefail
           cd server
-          for attempt in 1 2; do
+          for attempt in 1 2 3; do
+            rm -f config/fml.toml
             if [ "${{ matrix.launch }}" = "args" ]; then
               java @user_jvm_args.txt @libraries/net/minecraftforge/forge/${{ matrix.forge }}/unix_args.txt nogui > server.log 2>&1 &
             else
