@@ -25,6 +25,7 @@ public final class SnowAccumulationHandler {
     private static boolean testFinished = false;
     private static int testElapsed = 0;
     private static int testBaseline = -1;
+    private static int originLogs = 0;
 
     private SnowAccumulationHandler() {
     }
@@ -323,14 +324,21 @@ public final class SnowAccumulationHandler {
     private static BlockPos findSnowyColumn(ServerWorld world, BlockPos origin) {
         int originChunkX = origin.getX() >> 4;
         int originChunkZ = origin.getZ() >> 4;
-        for (int radius = 0; radius <= 16; radius++) {
+        for (int radius = 0; radius <= 4; radius++) {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     int x = ((originChunkX + dx) << 4) + 8;
                     int z = ((originChunkZ + dz) << 4) + 8;
                     int y = world.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
                     BlockPos pos = new BlockPos(x, y, z);
-                    if (getBiomeTemperature(world, pos) <= 0.15F && world.canSeeSky(pos)) {
+                    float temperature = getBiomeTemperature(world, pos);
+                    if (radius == 0 && dx == 0 && dz == 0 && originLogs < 3) {
+                        originLogs++;
+                        System.out.println("[Snow Accumulation][test] origin x=" + x + " z=" + z + " y=" + y
+                                + " temp=" + temperature + " sky=" + world.canSeeSky(pos)
+                                + " biome=" + world.getBiome(pos) + " surface=" + world.getBlockState(pos.down()));
+                    }
+                    if (temperature <= 0.15F && world.canSeeSky(pos)) {
                         return pos;
                     }
                 }

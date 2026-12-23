@@ -157,14 +157,8 @@ jobs:
           curl -fsSLO https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.0.1/fabric-installer-1.0.1.jar
           java -jar fabric-installer-1.0.1.jar server -mcversion ${{ matrix.mc }} -loader ${{ matrix.loader }} -downloadMinecraft > install.log 2>&1 || { cat install.log; exit 1; }
           echo "eula=true" > eula.txt
-          if [ "${{ matrix.world }}" = "flat" ]; then
-            printf 'online-mode=false\nspawn-protection=0\nlevel-type=flat\n' > server.properties
-            printf 'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:snowy_plains"}\n' >> server.properties
-          else
-            # 1.16.5 ignores the flat biome key - a flat world there is always plains,
-            # so the probe searches a normal world for a snowy biome instead.
-            printf 'online-mode=false\nspawn-protection=0\n' > server.properties
-          fi
+          printf 'online-mode=false\nspawn-protection=0\nlevel-type=flat\n' > server.properties
+          printf 'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:snowy_plains"}\n' >> server.properties
           mkdir -p mods config/snowaccumulation
           cp ../${{ matrix.variant }}/build/libs/snowaccumulation-4.0.0.jar mods/
           curl -fsSL -o "mods/fabric-api-${{ matrix.api }}.jar" "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${{ matrix.api }}/fabric-api-${{ matrix.api }}.jar"
