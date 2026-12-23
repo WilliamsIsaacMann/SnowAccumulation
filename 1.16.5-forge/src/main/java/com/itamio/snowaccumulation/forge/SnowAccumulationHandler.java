@@ -26,6 +26,7 @@ public final class SnowAccumulationHandler {
     private static int testElapsed = 0;
     private static int testBaseline = -1;
     private static int originLogs = 0;
+    private static int columnLogs = 0;
 
     private SnowAccumulationHandler() {
     }
@@ -99,6 +100,17 @@ public final class SnowAccumulationHandler {
 
         BlockPos surfacePos = new BlockPos(x, topY - 1, z);
         BlockState surfaceState = world.getBlockState(surfacePos);
+
+        if (columnLogs < 20) {
+            columnLogs++;
+            System.out.println("[Snow Accumulation][debug] column x=" + x + " z=" + z
+                    + " topY=" + topY + " surface=" + surfaceState
+                    + " above=" + world.getBlockState(surfacePos.above())
+                    + " raining=" + world.isRaining()
+                    + " sky=" + world.canSeeSky(surfacePos.above())
+                    + " temp=" + getBiomeTemperature(world, surfacePos)
+                    + " maxHeight=" + SnowAccumulationConfig.getMaxSnowHeight());
+        }
 
         if (isSnow(surfaceState)) {
             BlockPos topSnowPos = findTopSnowBlock(world, surfacePos);
