@@ -66,17 +66,24 @@ jobs:
         run: |
           set -euo pipefail
           cd server
-          if [ "${{ matrix.launch }}" = "args" ]; then
-            java @user_jvm_args.txt @libraries/net/minecraftforge/forge/${{ matrix.forge }}/unix_args.txt nogui > server.log 2>&1 &
-          else
-            # 1.16.5 and older ship a plain forge jar - no args files
-            java -Dsnowaccumulation.testTicks=6000 -jar "forge-${{ matrix.forge }}.jar" nogui > server.log 2>&1 &
-          fi
-          echo $! > server.pid
-          cd ..
-          for i in $(seq 1 120); do
-            grep -q 'Done (' server/server.log 2>/dev/null && break
+          for attempt in 1 2; do
+            if [ "${{ matrix.launch }}" = "args" ]; then
+              java @user_jvm_args.txt @libraries/net/minecraftforge/forge/${{ matrix.forge }}/unix_args.txt nogui > server.log 2>&1 &
+            else
+              # 1.16.5 and older ship a plain forge jar - no args files
+              java -Dsnowaccumulation.testTicks=6000 -jar "forge-${{ matrix.forge }}.jar" nogui > server.log 2>&1 &
+            fi
+            echo $! > server.pid
+            cd ..
+            for i in $(seq 1 100); do
+              grep -q 'Done (' server/server.log 2>/dev/null && break
+              sleep 5
+            done
+            if grep -q 'Done (' server/server.log; then break; fi
+            # first launch can die on a half-written fml.toml (Forge 1.17.1 race) - retry once
+            kill "$(cat server/server.pid)" 2>/dev/null || true
             sleep 5
+            cd server
           done
           grep -q 'Done (' server/server.log || { echo 'FAIL: server did not start'; tail -50 server/server.log; exit 1; }
           mkdir -p bot && cd bot
