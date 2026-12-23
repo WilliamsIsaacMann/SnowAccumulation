@@ -11,6 +11,7 @@ public final class SnowAccumulationForgeMod {
     public static final String MOD_ID = "snowaccumulation";
 
     public SnowAccumulationForgeMod() {
+        System.out.println("[Snow Accumulation] ctor, testTicks=" + Integer.getInteger("snowaccumulation.testTicks", 0));
         SnowAccumulationConfig.load();
         MinecraftForge.EVENT_BUS.addListener(this::onServerTick);
         System.out.println("[Snow Accumulation] Forge server logic loaded.");
