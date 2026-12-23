@@ -102,7 +102,7 @@ public final class SnowAccumulationHandler {
         // non-air block is what we must examine. MOTION_BLOCKING missed existing snow
         // layers in places, which made the mod never grow snow that was already there.
         int topY = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-        if (topY <= 0) {
+        if (topY <= world.getMinBuildHeight()) {
             return;
         }
 
