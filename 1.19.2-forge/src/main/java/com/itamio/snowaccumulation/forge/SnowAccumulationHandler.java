@@ -238,8 +238,7 @@ public final class SnowAccumulationHandler {
             player.teleportTo(snowyPos.getX() + 0.5D, snowyPos.getY() + 1.0D, snowyPos.getZ() + 0.5D);
             world.setWeatherParameters(0, TEST_TICKS + 4000, true, false);
             if (!world.isRaining()) {
-                System.out.println("SNOW_ACCUMULATION_TEST_RESULT: FAIL reason=rain_not_enabled");
-                testFinished = true;
+                // rainLevel lerps toward 1 over a few ticks - retry on the next tick
                 return;
             }
             testBaseline = countSnowInArea(world, snowyPos, 3);
