@@ -33,7 +33,8 @@ jobs:
           curl -fsSLO https://maven.minecraftforge.net/net/minecraftforge/forge/1.19.2-43.3.13/forge-1.19.2-43.3.13-installer.jar
           java -jar forge-1.19.2-43.3.13-installer.jar --installServer > install.log 2>&1 || { cat install.log; exit 1; }
           echo "eula=true" > eula.txt
-          printf 'online-mode=false\nlevel-seed=12345\nspawn-protection=0\n' > server.properties
+          printf 'online-mode=false\nspawn-protection=0\nlevel-type=minecraft:flat\n' > server.properties
+          printf 'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:snowy_plains"}\n' >> server.properties
           mkdir -p mods config/snowaccumulation
           cp ../1.19.2-forge/build/libs/snowaccumulation-4.0.0.jar mods/
           cat > config/snowaccumulation/config.txt <<'CFG'
