@@ -1,0 +1,104 @@
+name: Snow Accumulation - build and in-game accumulation test
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  game-test-1192-forge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          gradle-version: '8.8'
+      - name: Build 1.19.2-forge
+        working-directory: 1.19.2-forge
+        run: ./gradlew clean build --no-daemon --stacktrace
+      - name: Verify jar
+        run: |
+          ls -la 1.19.2-forge/build/libs
+          test -s 1.19.2-forge/build/libs/snowaccumulation-4.0.0.jar
+      - name: Install Forge 1.19.2 server
+        run: |
+          set -euo pipefail
+          mkdir -p server && cd server
+          curl -fsSLO https://maven.minecraftforge.net/net/minecraftforge/forge/1.19.2-43.3.13/forge-1.19.2-43.3.13-installer.jar
+          java -jar forge-1.19.2-43.3.13-installer.jar --installServer > install.log 2>&1 || { cat install.log; exit 1; }
+          echo "eula=true" > eula.txt
+          printf 'online-mode=false\nlevel-seed=12345\nspawn-protection=0\n' > server.properties
+          mkdir -p mods config/snowaccumulation
+          cp ../1.19.2-forge/build/libs/snowaccumulation-4.0.0.jar mods/
+          cat > config/snowaccumulation/config.txt <<'CFG'
+          maxSnowHeight=16
+          chunkRadius=2
+          accumulationSpeed=1
+          blocksPerChunk=64
+          chunksPerTick=1
+          debug=true
+          CFG
+          printf -- '-Dsnowaccumulation.testTicks=6000\n' > user_jvm_args.txt
+      - name: Start server and join with a bot
+        run: |
+          set -euo pipefail
+          cd server
+          (java @user_jvm_args.txt @libraries/net/minecraftforge/forge/1.19.2-43.3.13/unix_args.txt nogui > server.log 2>&1 &)
+          echo $! > server.pid
+          cd ..
+          for i in $(seq 1 120); do
+            grep -q 'Done (' server/server.log 2>/dev/null && break
+            sleep 5
+          done
+          grep -q 'Done (' server/server.log || { echo 'FAIL: server did not start'; tail -50 server/server.log; exit 1; }
+          mkdir -p bot && cd bot
+          npm init -y >/dev/null 2>&1
+          npm install mineflayer@4.39.0 --no-save >/dev/null 2>&1
+          cat > bot.js <<'JS'
+          const mineflayer = require('mineflayer');
+          function join(attempt) {
+            const bot = mineflayer.createBot({ host: '127.0.0.1', port: 25565, username: 'SnowTester', auth: 'offline', version: '1.19.2' });
+            bot.once('spawn', () => console.log('BOT: spawned'));
+            bot.on('error', (e) => console.log('BOT error: ' + e.message));
+            bot.on('kicked', (r) => console.log('BOT kicked: ' + r));
+            bot.on('end', (r) => { if (attempt < 10) { console.log('BOT: reconnecting (' + r + ')'); setTimeout(() => join(attempt + 1), 5000); } });
+          }
+          join(1);
+          setTimeout(() => process.exit(0), 11 * 60 * 1000);
+          JS
+          node bot.js > bot.log 2>&1 &
+          BOT_PID=$!
+          cd ..
+          for i in $(seq 1 180); do
+            grep -q 'SNOW_ACCUMULATION_TEST_RESULT:' server/server.log 2>/dev/null && break
+            sleep 5
+          done
+          kill "$BOT_PID" 2>/dev/null || true
+          kill "$(cat server/server.pid)" 2>/dev/null || true
+          echo '=== result ==='
+          grep 'SNOW_ACCUMULATION_TEST_RESULT:' server/server.log || true
+          echo '=== progress (last 5) ==='
+          grep 'Snow Accumulation\]\[test\]' server/server.log | tail -5 || true
+          grep -q 'SNOW_ACCUMULATION_TEST_RESULT: PASS' server/server.log
+      - name: Dump diagnostics
+        if: always()
+        run: |
+          echo '=== debug columns (first 10) ==='
+          grep 'debug\] column' server/server.log | head -10 || true
+          echo '=== test lines ==='
+          grep '\[test\]' server/server.log | head -20 || true
+          tail -40 server/server.log 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snowaccumulation-logs
+          path: |
+            server/server.log
+            bot/bot.log
+          if-no-files-found: warn
