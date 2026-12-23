@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           cd server
-          (java @user_jvm_args.txt @libraries/net/minecraftforge/forge/1.19.2-43.3.13/unix_args.txt nogui > server.log 2>&1 &)
+          java @user_jvm_args.txt @libraries/net/minecraftforge/forge/1.19.2-43.3.13/unix_args.txt nogui > server.log 2>&1 &
           echo $! > server.pid
           cd ..
           for i in $(seq 1 120); do
