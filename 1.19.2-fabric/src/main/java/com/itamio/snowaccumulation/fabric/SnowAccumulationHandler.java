@@ -181,7 +181,7 @@ public final class SnowAccumulationHandler {
         // Direct call - no reflection. Production runtimes remap Minecraft names,
         // so reflective lookups by dev names silently failed and every column
         // was rejected as too warm: snow never accumulated.
-        return world.getBiome(pos).getTemperature();
+        return world.getBiome(pos).value().getTemperature();
     }
 
     private static Object invokeWorldBiome(ServerWorld world, BlockPos pos) throws ReflectiveOperationException {
