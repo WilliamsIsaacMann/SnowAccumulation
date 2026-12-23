@@ -356,7 +356,7 @@ public final class SnowAccumulationHandler {
                         for (int y = minY; y < maxY; y++) {
                             BlockState state = world.getBlockState(cursor.set(x, y, z));
                             if (isSnow(state)) {
-                                total += state.get(SnowBlock.LAYERS);
+                                total += state.getValue(SnowBlock.LAYERS);
                             }
                         }
                     }
