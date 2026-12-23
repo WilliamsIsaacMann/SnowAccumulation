@@ -1,38 +1,26 @@
 {
   "schemaVersion": 1,
-  "id": "modid",
+  "id": "snowaccumulation",
   "version": "${version}",
-
-  "name": "Example Mod",
-  "description": "This is an example description! Tell everyone what your mod is about!",
+  "name": "Snow Accumulation",
+  "description": "Grows snow layers in snowy biomes while it rains, up to a configurable height.",
   "authors": [
-    "Me!"
+    "Itamio"
   ],
   "contact": {
-    "homepage": "https://fabricmc.net/",
-    "sources": "https://github.com/FabricMC/fabric-example-mod"
+    "homepage": "https://github.com/WilliamsIsaacMann/SnowAccumulation"
   },
-
-  "license": "CC0-1.0",
-  "icon": "assets/modid/icon.png",
-
+  "license": "MPL-2.0",
   "environment": "*",
   "entrypoints": {
     "main": [
-      "net.fabricmc.example.ExampleMod"
+      "com.itamio.snowaccumulation.fabric.SnowAccumulationFabricMod"
     ]
   },
-  "mixins": [
-    "modid.mixins.json"
-  ],
-
   "depends": {
     "fabricloader": ">=0.14.19",
     "fabric-api": "*",
-    "minecraft": "~1.19.4",
+    "minecraft": "~1.19.2",
     "java": ">=17"
-  },
-  "suggests": {
-    "another-mod": "*"
   }
 }
