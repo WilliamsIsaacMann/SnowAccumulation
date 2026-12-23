@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "snowaccumulation",
+  "version": "${version}",
+  "name": "Snow Accumulation",
+  "description": "Grows snow layers in snowy biomes while it rains, up to a configurable height.",
+  "authors": [
+    "Itamio"
+  ],
+  "contact": {
+    "homepage": "https://github.com/WilliamsIsaacMann/SnowAccumulation"
+  },
+  "license": "MPL-2.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.itamio.snowaccumulation.fabric.SnowAccumulationFabricMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.11",
+    "fabric-api": "*",
+    "minecraft": "~1.20.1",
+    "java": ">=17"
+  }
+}
