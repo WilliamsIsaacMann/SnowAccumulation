@@ -296,6 +296,12 @@ public final class SnowAccumulationHandler {
                                 + " biome=" + world.getBiome(pos)
                                 + " surface=" + world.getBlockState(pos.below()));
                     }
+                    if (radius == 0 && dx == 0 && dz == 0 && originLogs < 3) {
+                        originLogs++;
+                        System.out.println("[Snow Accumulation][test] origin x=" + x + " z=" + z + " y=" + y
+                                + " temp=" + getBiomeTemperature(world, pos) + " sky=" + world.canSeeSky(pos)
+                                + " biome=" + world.getBiome(pos) + " surface=" + world.getBlockState(pos.below()));
+                    }
                     if (coldEnoughToSnow(world, pos) && world.canSeeSky(pos)) {
                         return pos;
                     }
