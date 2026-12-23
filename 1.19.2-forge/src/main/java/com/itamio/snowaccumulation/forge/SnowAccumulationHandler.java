@@ -199,7 +199,7 @@ public final class SnowAccumulationHandler {
     private static int countSnowLayers(ServerLevel world, BlockPos topSnowPos) {
         int totalLayers = 0;
         BlockPos current = topSnowPos;
-        while (current.getY() > 0) {
+        while (current.getY() > world.getMinBuildHeight()) {
             BlockState state = world.getBlockState(current);
             if (!isSnow(state)) {
                 break;
