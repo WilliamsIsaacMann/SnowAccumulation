@@ -13,6 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { variant: 1.16.5-forge, mc: '1.16.5', forge: '1.16.5-36.2.42', java: '8' }
           - { variant: 1.19.2-forge, mc: '1.19.2', forge: '1.19.2-43.3.13', java: '17' }
           - { variant: 1.20.1-forge, mc: '1.20.1', forge: '1.20.1-47.4.0', java: '17' }
           - { variant: 1.21.1-forge, mc: '1.21.1', forge: '1.21.1-52.1.10', java: '21' }
