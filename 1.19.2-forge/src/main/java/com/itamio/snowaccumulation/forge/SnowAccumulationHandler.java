@@ -151,7 +151,7 @@ public final class SnowAccumulationHandler {
         if (!world.canSeeSky(pos)) {
             return false;
         }
-        return getBiomeTemperature(world, pos) <= 0.15F;
+        return coldEnoughToSnow(world, pos);
     }
 
     private static void growSnowColumn(ServerLevel world, BlockPos topSnowPos) {
@@ -206,9 +206,15 @@ public final class SnowAccumulationHandler {
 
     private static float getBiomeTemperature(ServerLevel world, BlockPos pos) {
         // Direct call - no reflection. In production Forge the runtime is SRG-remapped,
-        // so reflective lookups by Mojang names (getTemperature/value) silently failed
-        // and the fallback 1.0F rejected every column: snow never accumulated.
-        return world.getBiome(pos).value().getTemperature(pos);
+        // so reflective lookups by Mojang names silently failed and the fallback 1.0F
+        // rejected every column: snow never accumulated. The positional temperature is
+        // private, so use the public base temperature for display and the vanilla
+        // coldEnoughToSnow check for the actual decision.
+        return world.getBiome(pos).value().getBaseTemperature();
+    }
+
+    private static boolean coldEnoughToSnow(ServerLevel world, BlockPos pos) {
+        return world.getBiome(pos).value().coldEnoughToSnow(pos);
     }
 
     // ------------------------------------------------------------------
@@ -283,7 +289,7 @@ public final class SnowAccumulationHandler {
                                 + " biome=" + world.getBiome(pos)
                                 + " surface=" + world.getBlockState(pos.below()));
                     }
-                    if (temperature <= 0.15F && world.canSeeSky(pos)) {
+                    if (coldEnoughToSnow(world, pos) && world.canSeeSky(pos)) {
                         return pos;
                     }
                 }
