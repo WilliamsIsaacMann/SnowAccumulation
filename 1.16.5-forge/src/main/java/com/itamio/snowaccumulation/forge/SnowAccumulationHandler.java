@@ -354,13 +354,31 @@ public final class SnowAccumulationHandler {
                                 + " temp=" + temperature + " sky=" + world.canSeeSky(pos)
                                 + " biome=" + world.getBiome(pos) + " surface=" + world.getBlockState(pos.offset(0, -1, 0)));
                     }
-                    if (temperature <= 0.15F && world.canSeeSky(pos)) {
+                    if (temperature <= 0.15F && world.canSeeSky(pos)
+                            && isSnowyNeighborhood(world, originChunkX + dx, originChunkZ + dz)) {
                         return pos;
                     }
                 }
             }
         }
         return null;
+    }
+
+    private static boolean isSnowyNeighborhood(ServerWorld world, int chunkX, int chunkZ) {
+        // Require the 3x3 chunks around the candidate to be cold too, so the
+        // player is teleported into the biome interior, not at its edge
+        // (edge placement made the accumulation test flaky).
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int x = ((chunkX + dx) << 4) + 8;
+                int z = ((chunkZ + dz) << 4) + 8;
+                int y = world.getHeight(Heightmap.Type.WORLD_SURFACE, x, z);
+                if (getBiomeTemperature(world, new BlockPos(x, y, z)) > 0.15F) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static int countSnowInArea(ServerWorld world, BlockPos center, int chunkRadius) {
