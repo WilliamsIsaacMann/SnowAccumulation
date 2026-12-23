@@ -6,6 +6,7 @@ import java.util.Random;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.SnowBlock;
+import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.gen.Heightmap;
@@ -284,7 +285,7 @@ public final class SnowAccumulationHandler {
     }
 
     private static void runTestProbe(ServerWorld world) {
-        java.util.List<ServerPlayerEntity> players = world.getPlayers();
+        java.util.List<ServerPlayerEntity> players = world.getPlayers(p -> true);
         if (players.isEmpty()) {
             return;
         }
@@ -347,13 +348,13 @@ public final class SnowAccumulationHandler {
         BlockPos.Mutable cursor = new BlockPos.Mutable();
         for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
             for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
-                if (!world.isChunkLoaded(chunkX, chunkZ)) {
+                if (!world.hasChunk(chunkX, chunkZ)) {
                     continue;
                 }
                 for (int x = (chunkX << 4); x < (chunkX << 4) + 16; x++) {
                     for (int z = (chunkZ << 4); z < (chunkZ << 4) + 16; z++) {
                         for (int y = minY; y < maxY; y++) {
-                            BlockState state = world.getBlockState(cursor.setPos(x, y, z));
+                            BlockState state = world.getBlockState(cursor.set(x, y, z));
                             if (isSnow(state)) {
                                 total += state.get(SnowBlock.LAYERS);
                             }
