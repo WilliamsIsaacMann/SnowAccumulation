@@ -40,6 +40,10 @@ public final class SnowAccumulationHandler {
             return;
         }
 
+        if (TEST_TICKS > 0 && !testFinished) {
+            runTestProbe(world);
+        }
+
         configCheckCounter++;
         if (configCheckCounter >= CONFIG_CHECK_INTERVAL) {
             configCheckCounter = 0;
