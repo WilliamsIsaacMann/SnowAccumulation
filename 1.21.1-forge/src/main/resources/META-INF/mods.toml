@@ -25,13 +25,13 @@ Newline characters can be used like this, and rendered on the mods screen proper
 [[dependencies.examplemod]] #recommended
     modId="forge"
     mandatory=true
-    versionRange="[61,)"
+    versionRange="[52,)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.examplemod]] #recommended
     modId="minecraft"
     mandatory=true
-    versionRange="[1.21.11,1.22,)"
+    versionRange="[1.21.1,1.21.2)"
     ordering="NONE"
     side="BOTH"
