@@ -27,6 +27,7 @@ public final class SnowAccumulationHandler {
     private static int testBaseline = -1;
     private static int testLast = -1;
     private static int originLogs = 0;
+    private static int tickLogs = 0;
 
     private SnowAccumulationHandler() {
     }
@@ -231,6 +232,11 @@ public final class SnowAccumulationHandler {
     }
 
     private static void runTestProbe(ServerLevel world) {
+        if (tickLogs < 3) {
+            tickLogs++;
+            System.out.println("[Snow Accumulation][test] tick reached, players=" + world.players().size()
+                    + " raining=" + world.isRaining() + " ticks=" + TEST_TICKS);
+        }
         List<ServerPlayer> players = world.players();
         if (players.isEmpty()) {
             return;
