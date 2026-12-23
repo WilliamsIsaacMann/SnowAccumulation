@@ -14,6 +14,7 @@ apply plugin: 'eclipse'
 apply plugin: 'maven-publish'
 
 version = '4.0.0'
+archivesBaseName = 'snowaccumulation'
 group = 'com.itamio.snowaccumulation' // http://maven.apache.org/guides/mini/guide-naming-conventions.html
 archivesBaseName = 'modid'
 
