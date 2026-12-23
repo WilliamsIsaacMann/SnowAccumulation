@@ -27,6 +27,8 @@ public final class SnowAccumulationHandler {
     private static int testBaseline = -1;
     private static int testLast = -1;
     private static int originLogs = 0;
+    private static int accumulationPasses = 0;
+    private static int placedCount = 0;
 
     private SnowAccumulationHandler() {
     }
@@ -65,6 +67,12 @@ public final class SnowAccumulationHandler {
         List<ServerPlayer> players = world.players();
         if (players.isEmpty()) {
             return;
+        }
+
+        accumulationPasses++;
+        if (accumulationPasses % 200 == 0) {
+            System.out.println("[Snow Accumulation][test] passes=" + accumulationPasses + " placed=" + placedCount
+                    + " raining=" + world.isRaining() + " players=" + players.size());
         }
 
         ServerPlayer player = players.get(RANDOM.nextInt(players.size()));
@@ -129,6 +137,7 @@ public final class SnowAccumulationHandler {
         }
 
         world.setBlockAndUpdate(placementPos, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 1));
+        placedCount++;
     }
 
     private static void debugColumn(ServerLevel world, int x, int z, int topY, BlockPos surfacePos, BlockState surfaceState) {
@@ -164,6 +173,7 @@ public final class SnowAccumulationHandler {
         int layers = topState.getValue(SnowLayerBlock.LAYERS);
         if (layers < 8) {
             world.setBlockAndUpdate(topSnowPos, topState.setValue(SnowLayerBlock.LAYERS, layers + 1));
+            placedCount++;
             return;
         }
 
