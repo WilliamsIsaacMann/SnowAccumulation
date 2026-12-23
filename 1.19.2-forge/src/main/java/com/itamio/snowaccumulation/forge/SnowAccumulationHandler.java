@@ -262,7 +262,7 @@ public final class SnowAccumulationHandler {
         }
 
         testElapsed++;
-        if (testElapsed % 100 == 0) {
+        if (testElapsed % 600 == 0) {
             testLast = countSnowInArea(world, player.blockPosition(), 3);
             System.out.println("[Snow Accumulation][test] tick=" + testElapsed + " layers=" + testLast);
         }
@@ -311,8 +311,8 @@ public final class SnowAccumulationHandler {
         int centerChunkX = center.getX() >> 4;
         int centerChunkZ = center.getZ() >> 4;
         int total = 0;
-        int minY = Math.max(0, center.getY() - 40);
-        int maxY = Math.min(world.getHeight(), center.getY() + 40);
+        int minY = Math.max(world.getMinBuildHeight(), center.getY() - 40);
+        int maxY = Math.min(world.getMaxBuildHeight(), center.getY() + 40);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
             if (!world.hasChunk(chunkX, centerChunkZ)) {
