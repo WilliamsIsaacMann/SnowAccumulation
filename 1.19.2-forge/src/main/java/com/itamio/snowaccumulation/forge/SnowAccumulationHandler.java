@@ -26,6 +26,7 @@ public final class SnowAccumulationHandler {
     private static int testElapsed = 0;
     private static int testBaseline = -1;
     private static int testLast = -1;
+    private static int originLogs = 0;
 
     private SnowAccumulationHandler() {
     }
@@ -327,6 +328,13 @@ public final class SnowAccumulationHandler {
                     int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                     BlockPos pos = new BlockPos(x, y, z);
                     float temperature = getBiomeTemperature(world, pos);
+                    if (radius == 0 && dx == 0 && dz == 0 && originLogs < 3) {
+                        originLogs++;
+                        System.out.println("[Snow Accumulation][test] origin x=" + x + " z=" + z + " y=" + y
+                                + " temp=" + temperature + " sky=" + world.canSeeSky(pos)
+                                + " biome=" + world.getBiome(pos)
+                                + " surface=" + world.getBlockState(pos.below()));
+                    }
                     if (temperature <= 0.15F && world.canSeeSky(pos)) {
                         return pos;
                     }
