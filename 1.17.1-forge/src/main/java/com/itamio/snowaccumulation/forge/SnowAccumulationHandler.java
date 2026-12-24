@@ -362,7 +362,9 @@ public final class SnowAccumulationHandler {
             }
             // 3. land check - snow cannot survive on water, a frozen-ocean hit would
             //    strand the probe with final=0
-            if (world.getBlockState(pos.below()).is(Blocks.WATER)) {
+            BlockState surfaceState = world.getBlockState(pos.below());
+            if (surfaceState.is(Blocks.WATER) || surfaceState.is(Blocks.ICE)
+                    || surfaceState.is(Blocks.PACKED_ICE) || surfaceState.is(Blocks.BLUE_ICE)) {
                 continue;
             }
             if (getBiomeTemperature(world, pos) <= 0.15F && world.canSeeSky(pos)) {
