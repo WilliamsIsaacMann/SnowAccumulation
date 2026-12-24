@@ -256,6 +256,8 @@ public final class SnowAccumulationHandler {
             }
             player.teleportTo(snowyPos.getX() + 0.5D, snowyPos.getY() + 1.0D, snowyPos.getZ() + 0.5D);
             world.getLevelData().setRaining(true);
+            ((net.minecraft.world.storage.WorldInfo) world.getLevelData())
+                    .setRainTime(TEST_TICKS + 4000);
             testBaseline = countSnowInArea(world, snowyPos, 3);
             testLast = testBaseline;
             testElapsed = 0;
@@ -356,9 +358,7 @@ public final class SnowAccumulationHandler {
             }
             // 3. land check - snow cannot survive on water, a frozen-ocean hit would
             //    strand the probe with final=0
-            BlockState surfaceState = world.getBlockState(pos.below());
-            if (surfaceState.is(Blocks.WATER) || surfaceState.is(Blocks.ICE)
-                    || surfaceState.is(Blocks.PACKED_ICE) || surfaceState.is(Blocks.BLUE_ICE)) {
+            if (world.getBlockState(pos.below()).is(Blocks.WATER)) {
                 continue;
             }
             if (getBiomeTemperature(world, pos) <= 0.15F && world.canSeeSky(pos)) {

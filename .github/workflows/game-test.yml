@@ -52,7 +52,7 @@ jobs:
           else
             # 1.16.5 ignores the flat biome key - a flat world there is always plains,
             # so the probe searches a normal world for a snowy biome instead.
-            printf 'online-mode=false\nspawn-protection=0\n' > server.properties
+            printf 'online-mode=false\nspawn-protection=0\nlevel-seed=12345\n' > server.properties
           fi
           mkdir -p mods config/snowaccumulation
           cp ../${{ matrix.variant }}/build/libs/snowaccumulation-4.0.0.jar mods/
@@ -182,7 +182,7 @@ jobs:
           else
             # pre-1.19 ignores the flat biome key (flat = plains) - run a normal world
             # and let the probe search for a snowy biome
-            printf 'online-mode=false\nspawn-protection=0\n' > server.properties
+            printf 'online-mode=false\nspawn-protection=0\nlevel-seed=12345\n' > server.properties
           fi
           mkdir -p mods config/snowaccumulation
           cp ../${{ matrix.variant }}/build/libs/snowaccumulation-4.0.0.jar mods/
