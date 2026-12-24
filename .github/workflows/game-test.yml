@@ -143,8 +143,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { variant: 1.16.5-fabric, mc: '1.16.5', loader: '0.16.14', api: '0.42.0+1.16', java: '21', world: 'normal', server_java: '8' }
-          - { variant: 1.17.1-fabric, mc: '1.17.1', loader: '0.16.14', api: '0.46.1+1.17', java: '21', world: 'normal', server_java: '17' }
+          - { variant: 1.16.5-fabric, mc: '1.16.5', loader: '0.16.14', api: '0.42.0+1.16', api_mode: 'modules', java: '21', world: 'normal', server_java: '8' }
+          - { variant: 1.17.1-fabric, mc: '1.17.1', loader: '0.16.14', api: '0.46.1+1.17', api_mode: 'modules', java: '21', world: 'normal', server_java: '17' }
           - { variant: 1.19.2-fabric, mc: '1.19.2', loader: '0.14.19', api: '0.76.0+1.19.2', java: '17', world: 'flat' }
           - { variant: 1.20.1-fabric, mc: '1.20.1', loader: '0.15.11', api: '0.92.2+1.20.1', java: '17', world: 'flat' }
           - { variant: 1.21.1-fabric, mc: '1.21.1', loader: '0.18.2', api: '0.116.19+1.21.1', java: '21', world: 'flat' }
@@ -186,7 +186,15 @@ jobs:
           fi
           mkdir -p mods config/snowaccumulation
           cp ../${{ matrix.variant }}/build/libs/snowaccumulation-4.0.0.jar mods/
-          curl -fsSL -o "mods/fabric-api-${{ matrix.api }}.jar" "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${{ matrix.api }}/fabric-api-${{ matrix.api }}.jar"
+          if [ "${{ matrix.api_mode }}" = "modules" ]; then
+            # pre-1.19 fabric-api versions are POM-only manifests on maven (the
+            # aggregate jar is a 2 KB icon stub and its mod id is "fabric", not
+            # "fabric-api"): ship every module jar instead
+            curl -fsSL -o api.pom "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${{ matrix.api }}/fabric-api-${{ matrix.api }}.pom"
+            python3 -c 'import re, urllib.request; pom = open("api.pom").read(); mods = re.findall(r"<groupId>net\.fabricmc\.fabric-api</groupId>\s*<artifactId>([^<]+)</artifactId>\s*<version>([^<]+)</version>", pom); [urllib.request.urlretrieve(f"https://maven.fabricmc.net/net/fabricmc/fabric-api/{aid}/{ver}/{aid}-{ver}.jar", f"mods/{aid}-{ver}.jar") for aid, ver in mods]; print(f"downloaded {len(mods)} fabric-api modules")'
+          else
+            curl -fsSL -o "mods/fabric-api-${{ matrix.api }}.jar" "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/${{ matrix.api }}/fabric-api-${{ matrix.api }}.jar"
+          fi
           cat > config/snowaccumulation/config.txt <<'CFG'
           maxSnowHeight=16
           chunkRadius=2
