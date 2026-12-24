@@ -1,9 +1,10 @@
 package com.itamio.snowaccumulation.forge;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.fml.LogicalSide;
 import net.minecraftforge.fml.common.Mod;
 
 @Mod(SnowAccumulationForgeMod.MOD_ID)
@@ -11,48 +12,27 @@ public final class SnowAccumulationForgeMod {
     public static final String MOD_ID = "snowaccumulation";
 
     public SnowAccumulationForgeMod() {
-        System.out.println("[Snow Accumulation] ctor, testTicks=" + Integer.getInteger("snowaccumulation.testTicks", 0));
         SnowAccumulationConfig.load();
-        MinecraftForge.EVENT_BUS.addListener(this::onServerTick);
-        System.out.println("[Snow Accumulation] Forge server logic loaded.");
+        MinecraftForge.EVENT_BUS.addListener(this::onWorldTick);
+        System.out.println("[Snow Accumulation] Forge server logic loaded (WorldTickEvent pattern).");
     }
 
-    private void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
+    // Forge 1.17.1 has no ServerTickEvent#getServer()/server field and no
+    // ServerLifecycleHooks at either legacy package (the 1.17 FML rewrite moved
+    // it), so the old reflection chain always resolved to null and the mod never
+    // ticked despite loading fine. WorldTickEvent carries the Level itself - no
+    // reflection needed on any Forge version.
+    private void onWorldTick(TickEvent.WorldTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.side != LogicalSide.SERVER) {
             return;
         }
-
-        Object server = resolveServer(event);
-        if (server != null) {
-            SnowAccumulationHandler.onServerTick(server);
+        if (!(event.world instanceof ServerLevel)) {
+            return;
         }
-    }
-
-    private static Object resolveServer(TickEvent.ServerTickEvent event) {
-        try {
-            Method method = event.getClass().getMethod("getServer");
-            return method.invoke(event);
-        } catch (ReflectiveOperationException ignored) {
+        ServerLevel world = (ServerLevel) event.world;
+        if (!world.dimension().equals(Level.OVERWORLD)) {
+            return;
         }
-
-        try {
-            Field field = event.getClass().getField("server");
-            return field.get(event);
-        } catch (ReflectiveOperationException ignored) {
-        }
-
-        for (String className : new String[] {
-            "net.minecraftforge.server.ServerLifecycleHooks",
-            "net.minecraftforge.fml.server.ServerLifecycleHooks",
-        }) {
-            try {
-                Class<?> hooksClass = Class.forName(className);
-                Method method = hooksClass.getMethod("getCurrentServer");
-                return method.invoke(null);
-            } catch (ReflectiveOperationException ignored) {
-            }
-        }
-
-        return null;
+        SnowAccumulationHandler.onWorldTick(world);
     }
 }

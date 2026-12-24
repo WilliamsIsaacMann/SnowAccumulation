@@ -36,9 +36,10 @@ public final class SnowAccumulationHandler {
         if (!(serverObject instanceof MinecraftServer)) {
             return;
         }
+        onWorldTick(((MinecraftServer) serverObject).overworld());
+    }
 
-        MinecraftServer server = (MinecraftServer) serverObject;
-        ServerLevel world = server.overworld();
+    public static void onWorldTick(ServerLevel world) {
         if (world == null) {
             return;
         }
