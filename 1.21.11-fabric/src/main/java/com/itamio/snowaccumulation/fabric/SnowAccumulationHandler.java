@@ -102,7 +102,7 @@ public final class SnowAccumulationHandler {
         // non-air block is what we must examine. MOTION_BLOCKING missed existing snow
         // layers in places, which made the mod never grow snow that was already there.
         int topY = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-        if (topY <= world.getMinBuildHeight()) {
+        if (topY <= world.getMinY()) {
             return;
         }
 
@@ -199,7 +199,7 @@ public final class SnowAccumulationHandler {
     private static int countSnowLayers(ServerLevel world, BlockPos topSnowPos) {
         int totalLayers = 0;
         BlockPos current = topSnowPos;
-        while (current.getY() > world.getMinBuildHeight()) {
+        while (current.getY() > world.getMinY()) {
             BlockState state = world.getBlockState(current);
             if (!isSnow(state)) {
                 break;
@@ -224,7 +224,7 @@ public final class SnowAccumulationHandler {
     }
 
     private static boolean coldEnoughToSnow(ServerLevel world, BlockPos pos) {
-        return world.getBiome(pos).value().coldEnoughToSnow(pos);
+        return world.getBiome(pos).value().coldEnoughToSnow(pos, world.getSeaLevel());
     }
 
     // ------------------------------------------------------------------
@@ -311,8 +311,8 @@ public final class SnowAccumulationHandler {
         int centerChunkX = center.getX() >> 4;
         int centerChunkZ = center.getZ() >> 4;
         int total = 0;
-        int minY = Math.max(world.getMinBuildHeight(), center.getY() - 40);
-        int maxY = Math.min(world.getMaxBuildHeight(), center.getY() + 40);
+        int minY = Math.max(world.getMinY(), center.getY() - 40);
+        int maxY = Math.min(world.getMaxY() + 1, center.getY() + 40);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
             if (!world.hasChunk(chunkX, centerChunkZ)) {
