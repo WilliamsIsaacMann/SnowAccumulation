@@ -50,7 +50,7 @@ jobs:
             printf 'online-mode=false\nspawn-protection=0\nlevel-type=flat\n' > server.properties
             if [ -n "${{ matrix.plains_pack }}" ]; then
               # pre-1.19 flat generator rejects the 1.19+ "biome"/"structures" keys
-              printf 'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}]}\n' >> server.properties
+              printf 'generator-settings={"structures":{},"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}]}\n' >> server.properties
             else
               printf 'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:snowy_plains"}\n' >> server.properties
             fi
@@ -193,7 +193,7 @@ jobs:
             printf 'online-mode=false\nspawn-protection=0\nlevel-type=flat\n' > server.properties
             if [ -n "${{ matrix.plains_pack }}" ]; then
               # pre-1.19 flat generator rejects the 1.19+ "biome"/"structures" keys
-              printf 'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}]}\n' >> server.properties
+              printf 'generator-settings={"structures":{},"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}]}\n' >> server.properties
             else
               printf 'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:snowy_plains"}\n' >> server.properties
             fi
