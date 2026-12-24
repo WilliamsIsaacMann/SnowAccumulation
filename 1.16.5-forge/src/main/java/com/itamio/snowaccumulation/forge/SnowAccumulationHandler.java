@@ -256,8 +256,6 @@ public final class SnowAccumulationHandler {
             }
             player.teleportTo(snowyPos.getX() + 0.5D, snowyPos.getY() + 1.0D, snowyPos.getZ() + 0.5D);
             world.getLevelData().setRaining(true);
-            ((net.minecraft.world.storage.WorldInfo) world.getLevelData())
-                    .setRainTime(TEST_TICKS + 4000);
             testBaseline = countSnowInArea(world, snowyPos, 3);
             testLast = testBaseline;
             testElapsed = 0;

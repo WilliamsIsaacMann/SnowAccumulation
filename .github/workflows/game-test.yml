@@ -64,9 +64,9 @@ jobs:
             # Pre-1.19 flat worlds are always plains (generator-settings biome key is
             # ignored); override plains temperature to -0.5 so the flat test world is
             # snowy at spawn deterministically, with no biome-search seed roulette.
-            mkdir -p datapacks/test-snowy/data/minecraft/worldgen/biome
-            printf '{"pack":{"pack_format":%s,"description":"cold plains for accumulation test"}}\n' "${{ matrix.plains_pack }}" > datapacks/test-snowy/pack.mcmeta
-            cp ../.github/test-world/plains-${{ matrix.mc }}.json datapacks/test-snowy/data/minecraft/worldgen/biome/plains.json
+            mkdir -p world/datapacks/test-snowy/data/minecraft/worldgen/biome
+            printf '{"pack":{"pack_format":%s,"description":"cold plains for accumulation test"}}\n' "${{ matrix.plains_pack }}" > world/datapacks/test-snowy/pack.mcmeta
+            cp ../.github/test-world/plains-${{ matrix.mc }}.json world/datapacks/test-snowy/data/minecraft/worldgen/biome/plains.json
           fi
           mkdir -p mods config/snowaccumulation
           cp ../${{ matrix.variant }}/build/libs/snowaccumulation-4.0.0.jar mods/
@@ -208,9 +208,9 @@ jobs:
             # Pre-1.19 flat worlds are always plains (generator-settings biome key is
             # ignored); override plains temperature to -0.5 so the flat test world is
             # snowy at spawn deterministically, with no biome-search seed roulette.
-            mkdir -p datapacks/test-snowy/data/minecraft/worldgen/biome
-            printf '{"pack":{"pack_format":%s,"description":"cold plains for accumulation test"}}\n' "${{ matrix.plains_pack }}" > datapacks/test-snowy/pack.mcmeta
-            cp ../.github/test-world/plains-${{ matrix.mc }}.json datapacks/test-snowy/data/minecraft/worldgen/biome/plains.json
+            mkdir -p world/datapacks/test-snowy/data/minecraft/worldgen/biome
+            printf '{"pack":{"pack_format":%s,"description":"cold plains for accumulation test"}}\n' "${{ matrix.plains_pack }}" > world/datapacks/test-snowy/pack.mcmeta
+            cp ../.github/test-world/plains-${{ matrix.mc }}.json world/datapacks/test-snowy/data/minecraft/worldgen/biome/plains.json
           fi
           mkdir -p mods config/snowaccumulation
           cp ../${{ matrix.variant }}/build/libs/snowaccumulation-4.0.0.jar mods/
