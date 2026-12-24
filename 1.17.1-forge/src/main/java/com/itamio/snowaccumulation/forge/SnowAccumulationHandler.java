@@ -258,10 +258,6 @@ public final class SnowAccumulationHandler {
             world.getLevelData().setRaining(true);
             ((net.minecraft.world.level.storage.ServerLevelData) world.getLevelData())
                     .setRainTime(TEST_TICKS + 4000);
-            if (!world.isRaining()) {
-                // rainLevel lerps toward 1 over a few ticks - retry on the next tick
-                return;
-            }
             testBaseline = countSnowInArea(world, snowyPos, 3);
             testLast = testBaseline;
             testElapsed = 0;
