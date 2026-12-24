@@ -255,7 +255,9 @@ public final class SnowAccumulationHandler {
                 return;
             }
             player.teleportTo(snowyPos.getX() + 0.5D, snowyPos.getY() + 1.0D, snowyPos.getZ() + 0.5D);
-            world.setWeatherParameters(0, TEST_TICKS + 4000, true, false);
+            world.getLevelData().setRaining(true);
+            ((net.minecraft.world.level.storage.ServerLevelData) world.getLevelData())
+                    .setRainTime(TEST_TICKS + 4000);
             if (!world.isRaining()) {
                 // rainLevel lerps toward 1 over a few ticks - retry on the next tick
                 return;
@@ -294,7 +296,7 @@ public final class SnowAccumulationHandler {
     // generates the chunk, a single tick passed 60 s and the ServerHangWatchdog killed
     // the server. The scan now walks a distance-sorted offset list, SCAN_PER_TICK
     // positions per tick, so chunk generation is spread across ticks.
-    private static final int SCAN_RADIUS = 64;
+    private static final int SCAN_RADIUS = 128;
     private static final int SCAN_PER_TICK = 16;
     private static final int[] SCAN_OFFSETS = buildScanOffsets(SCAN_RADIUS);
     private static int scanCursor = 0;

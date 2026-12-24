@@ -389,7 +389,7 @@ public final class SnowAccumulationHandler {
         int total = 0;
         int minY = Math.max(0, center.getY() - 40);
         int maxY = Math.min(world.getHeight(), center.getY() + 40);
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
             for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
                 if (!world.hasChunk(chunkX, chunkZ)) {
