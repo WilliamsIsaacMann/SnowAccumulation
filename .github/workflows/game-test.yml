@@ -147,7 +147,7 @@ jobs:
           - { variant: 1.20.1-fabric, mc: '1.20.1', loader: '0.15.11', api: '0.92.2+1.20.1', java: '17' }
           - { variant: 1.21.1-fabric, mc: '1.21.1', loader: '0.18.2', api: '0.116.19+1.21.1', java: '21' }
           - { variant: 1.21.4-fabric, mc: '1.21.4', loader: '0.20.1', api: '0.119.4+1.21.4', java: '21' }
-          - { variant: 1.21.8-fabric, mc: '1.21.8', loader: '0.16.10', api: '0.134.0+1.21.8', java: '21' }
+          - { variant: 1.21.8-fabric, mc: '1.21.8', loader: '0.16.14', api: '0.134.0+1.21.8', java: '21' }
           - { variant: 1.21.11-fabric, mc: '1.21.11', loader: '0.19.3', api: '0.141.4+1.21.11', java: '21' }
     name: game-test-fabric (${{ matrix.variant }})
     steps:
