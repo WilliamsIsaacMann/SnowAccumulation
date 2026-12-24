@@ -3,14 +3,14 @@ package com.itamio.snowaccumulation.fabric;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Random;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SnowLayerBlock;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.server.level.ServerLevel;
 
 public final class SnowAccumulationHandler {
     private static final Random RANDOM = new Random();
@@ -25,8 +25,9 @@ public final class SnowAccumulationHandler {
     private static boolean testFinished = false;
     private static int testElapsed = 0;
     private static int testBaseline = -1;
+    private static int testLast = -1;
     private static int originLogs = 0;
-    private static int columnLogs = 0;
+    private static int tickLogs = 0;
 
     private SnowAccumulationHandler() {
     }
@@ -35,8 +36,10 @@ public final class SnowAccumulationHandler {
         if (!(serverObject instanceof MinecraftServer)) {
             return;
         }
+        onWorldTick(((MinecraftServer) serverObject).overworld());
+    }
 
-        ServerLevel world = resolveOverworld((MinecraftServer) serverObject);
+    public static void onWorldTick(ServerLevel world) {
         if (world == null) {
             return;
         }
@@ -66,14 +69,8 @@ public final class SnowAccumulationHandler {
             return;
         }
 
-        // Direct call - the old reflective player-position lookup fails under
-        // production remapping, which silently disabled all accumulation.
         ServerPlayer player = players.get(RANDOM.nextInt(players.size()));
         BlockPos playerPos = player.blockPosition();
-        if (playerPos == null) {
-            return;
-        }
-
         int playerChunkX = playerPos.getX() >> 4;
         int playerChunkZ = playerPos.getZ() >> 4;
         int chunkRadius = SnowAccumulationConfig.getChunkRadius();
@@ -102,17 +99,6 @@ public final class SnowAccumulationHandler {
 
         BlockPos surfacePos = new BlockPos(x, topY - 1, z);
         BlockState surfaceState = world.getBlockState(surfacePos);
-
-        if (columnLogs < 20) {
-            columnLogs++;
-            System.out.println("[Snow Accumulation][debug] column x=" + x + " z=" + z
-                    + " topY=" + topY + " surface=" + surfaceState
-                    + " above=" + world.getBlockState(surfacePos.above())
-                    + " raining=" + world.isRaining()
-                    + " sky=" + world.canSeeSky(surfacePos.above())
-                    + " temp=" + getBiomeTemperature(world, surfacePos)
-                    + " maxHeight=" + SnowAccumulationConfig.getMaxSnowHeight());
-        }
 
         if (isSnow(surfaceState)) {
             BlockPos topSnowPos = findTopSnowBlock(world, surfacePos);
@@ -200,71 +186,14 @@ public final class SnowAccumulationHandler {
         return state.is(Blocks.SNOW);
     }
 
-    private static ServerLevel resolveOverworld(MinecraftServer server) {
-        try {
-            Method method = server.getClass().getMethod("overworld");
-            Object world = method.invoke(server);
-            if (world instanceof ServerLevel) {
-                return (ServerLevel) world;
-            }
-        } catch (ReflectiveOperationException ignored) {
-        }
-
-        for (Method method : server.getClass().getMethods()) {
-            if (method.getParameterCount() == 0 && ServerLevel.class.isAssignableFrom(method.getReturnType())) {
-                try {
-                    Object world = method.invoke(server);
-                    if (world instanceof ServerLevel) {
-                        return (ServerLevel) world;
-                    }
-                } catch (ReflectiveOperationException ignored) {
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private static BlockPos extractPlayerPos(Object player) {
-        try {
-            Method method = player.getClass().getMethod("blockPosition");
-            Object pos = method.invoke(player);
-            if (pos instanceof BlockPos) {
-                return (BlockPos) pos;
-            }
-        } catch (ReflectiveOperationException ignored) {
-        }
-
-        try {
-            Method method = player.getClass().getMethod("getBlockPos");
-            Object pos = method.invoke(player);
-            if (pos instanceof BlockPos) {
-                return (BlockPos) pos;
-            }
-        } catch (ReflectiveOperationException ignored) {
-        }
-
-        return null;
-    }
-
     private static float getBiomeTemperature(ServerLevel world, BlockPos pos) {
-        // Direct call - no reflection (production runtimes remap MC names).
+        // Direct call - no reflection (production runs SRG-remapped and Mojang-named
+        // reflective lookups silently fail).
         return world.getBiome(pos).getTemperature(pos);
     }
 
-    private static Object invokeWorldBiome(ServerLevel world, BlockPos pos) throws ReflectiveOperationException {
-        Method[] methods = world.getClass().getMethods();
-        for (int index = 0; index < methods.length; index++) {
-            Method method = methods[index];
-            if (!"getBiome".equals(method.getName())) {
-                continue;
-            }
-            Class<?>[] parameterTypes = method.getParameterTypes();
-            if (parameterTypes.length == 1 && parameterTypes[0].isAssignableFrom(pos.getClass())) {
-                return method.invoke(world, pos);
-            }
-        }
-        return null;
+    private static boolean coldEnoughToSnow(ServerLevel world, BlockPos pos) {
+        return world.getBiome(pos).getTemperature(pos) <= 0.15F;
     }
 
     private static Object unwrapBiome(Object biomeReference) throws ReflectiveOperationException {
@@ -304,83 +233,150 @@ public final class SnowAccumulationHandler {
     }
 
     private static void runTestProbe(ServerLevel world) {
-        java.util.List<ServerPlayer> players = world.getPlayers(p -> true);
+        if (tickLogs < 3) {
+            tickLogs++;
+            System.out.println("[Snow Accumulation][test] tick reached, players=" + world.players().size()
+                    + " raining=" + world.isRaining() + " ticks=" + TEST_TICKS);
+        }
+        List<ServerPlayer> players = world.players();
         if (players.isEmpty()) {
             return;
         }
         ServerPlayer player = players.get(0);
 
         if (!testSetupDone) {
-            BlockPos snowyPos = findSnowyColumn(world, player.blockPosition());
+            BlockPos snowyPos = scanForSnowyColumn(world, player.blockPosition());
             if (snowyPos == null) {
+                if (scanExhausted && !scanExhaustedLogged) {
+                    scanExhaustedLogged = true;
+                    System.out.println("[Snow Accumulation][test] no snowy biome found within scan radius "
+                            + SCAN_RADIUS);
+                }
                 return;
             }
             player.teleportTo(snowyPos.getX() + 0.5D, snowyPos.getY() + 1.0D, snowyPos.getZ() + 0.5D);
             world.getLevelData().setRaining(true);
+            ((net.minecraft.world.level.storage.ServerLevelData) world.getLevelData())
+                    .setRainTime(TEST_TICKS + 4000);
             if (!world.isRaining()) {
+                // rainLevel lerps toward 1 over a few ticks - retry on the next tick
                 return;
             }
             testBaseline = countSnowInArea(world, snowyPos, 3);
+            testLast = testBaseline;
             testElapsed = 0;
             testSetupDone = true;
-            System.out.println("[Snow Accumulation][test] started at " + snowyPos
-                    + " temperature=" + getBiomeTemperature(world, snowyPos) + " baseline=" + testBaseline);
+            System.out.println("[Snow Accumulation][test] started at " + snowyPos + " biome=" + world.getBiome(snowyPos)
+                    + " temperature=" + getBiomeTemperature(world, snowyPos)
+                    + " baseline=" + testBaseline);
             return;
         }
 
         testElapsed++;
+        if (testElapsed % 600 == 0) {
+            testLast = countSnowInArea(world, player.blockPosition(), 3);
+            System.out.println("[Snow Accumulation][test] tick=" + testElapsed + " layers=" + testLast);
+        }
+
         if (testElapsed >= TEST_TICKS) {
             int finalCount = countSnowInArea(world, player.blockPosition(), 3);
             boolean pass = finalCount > testBaseline;
             System.out.println("SNOW_ACCUMULATION_TEST_RESULT: " + (pass ? "PASS" : "FAIL")
-                    + " baseline=" + testBaseline + " final=" + finalCount
-                    + " ticks=" + testElapsed + " rain=" + world.isRaining());
+                    + " baseline=" + testBaseline
+                    + " final=" + finalCount
+                    + " ticks=" + testElapsed
+                    + " rain=" + world.isRaining()
+                    + " biome=" + world.getBiome(player.blockPosition()));
             testFinished = true;
         }
     }
 
-    private static BlockPos findSnowyColumn(ServerLevel world, BlockPos origin) {
-        int originChunkX = origin.getX() >> 4;
-        int originChunkZ = origin.getZ() >> 4;
-        for (int radius = 0; radius <= 16; radius++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    int x = ((originChunkX + dx) << 4) + 8;
-                    int z = ((originChunkZ + dz) << 4) + 8;
-                    int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-                    BlockPos pos = new BlockPos(x, y, z);
-                    float temperature = getBiomeTemperature(world, pos);
-                    if (radius == 0 && dx == 0 && dz == 0 && originLogs < 3) {
-                        originLogs++;
-                        System.out.println("[Snow Accumulation][test] origin x=" + x + " z=" + z + " y=" + y
-                                + " temp=" + temperature + " sky=" + world.canSeeSky(pos)
-                                + " biome=" + world.getBiome(pos) + " surface=" + world.getBlockState(pos.offset(0, -1, 0)));
-                    }
-                    if (temperature <= 0.15F && world.canSeeSky(pos)
-                            && isSnowyNeighborhood(world, originChunkX + dx, originChunkZ + dz)) {
-                        return pos;
-                    }
-                }
+    // Resumable biome scan: the old blocking ring loop ran getHeight/getBiome on up to
+    // ~4200 unloaded positions inside ONE tick - on 1.17.1 each far lookup synchronously
+    // generates the chunk, a single tick passed 60 s and the ServerHangWatchdog killed
+    // the server. The scan now walks a distance-sorted offset list, SCAN_PER_TICK
+    // positions per tick, so chunk generation is spread across ticks.
+    private static final int SCAN_RADIUS = 128;
+    private static final int SCAN_PER_TICK = 16;
+    private static final int[] SCAN_OFFSETS = buildScanOffsets(SCAN_RADIUS);
+    private static int scanCursor = 0;
+    private static boolean scanExhausted = false;
+    private static boolean scanExhaustedLogged = false;
+    private static boolean scanFirstLogged = false;
+
+    private static int[] buildScanOffsets(int radius) {
+        java.util.List<int[]> list = new java.util.ArrayList<>();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                list.add(new int[] { dx, dz });
             }
         }
-        return null;
+        list.sort(java.util.Comparator.<int[]>comparingInt(o -> Math.max(Math.abs(o[0]), Math.abs(o[1])))
+                .thenComparingInt(o -> Math.abs(o[0]) + Math.abs(o[1])));
+        int[] flat = new int[list.size() * 2];
+        for (int i = 0; i < list.size(); i++) {
+            flat[2 * i] = list.get(i)[0];
+            flat[2 * i + 1] = list.get(i)[1];
+        }
+        return flat;
     }
 
-    private static boolean isSnowyNeighborhood(ServerLevel world, int chunkX, int chunkZ) {
-        // At least 5 of the 9 chunk centers around the candidate must be cold:
-        // interior-quality placement without requiring a perfect ring.
-        int cold = 0;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                int x = ((chunkX + dx) << 4) + 8;
-                int z = ((chunkZ + dz) << 4) + 8;
-                int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-                if (getBiomeTemperature(world, new BlockPos(x, y, z)) <= 0.15F) {
-                    cold++;
+    private static BlockPos scanForSnowyColumn(ServerLevel world, BlockPos origin) {
+        int originChunkX = origin.getX() >> 4;
+        int originChunkZ = origin.getZ() >> 4;
+        int chunkGenBudget = 2;
+        int budget = SCAN_PER_TICK;
+        while (budget-- > 0 && scanCursor < SCAN_OFFSETS.length / 2) {
+            int dx = SCAN_OFFSETS[scanCursor * 2];
+            int dz = SCAN_OFFSETS[scanCursor * 2 + 1];
+            int x = ((originChunkX + dx) << 4) + 8;
+            int z = ((originChunkZ + dz) << 4) + 8;
+            // 1. biome prefilter - pure biome math, no chunk access, cheap everywhere
+            BlockPos probePos = new BlockPos(x, 64, z);
+            if (getBiomeTemperature(world, probePos) > 0.15F) {
+                scanCursor++;
+                continue;
+            }
+            // 2. cold candidate: the chunk must exist before getHeight/canSeeSky mean
+            //    anything - on 1.17.1 an ungenerated chunk reports y=0 and poisons the
+            //    probe (the old scan teleported the player onto ungenerated ocean).
+            //    Generate at most 2 chunks per tick; rewind and retry later.
+            int chunkX = x >> 4;
+            int chunkZ = z >> 4;
+            if (!world.hasChunk(chunkX, chunkZ)) {
+                if (chunkGenBudget-- > 0) {
+                    world.getChunk(chunkX, chunkZ);
+                } else {
+                    break;
                 }
             }
+            scanCursor++;
+            int y = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!scanFirstLogged) {
+                scanFirstLogged = true;
+                System.out.println("[Snow Accumulation][test] origin x=" + x + " z=" + z + " y=" + y
+                        + " temp=" + getBiomeTemperature(world, pos) + " sky=" + world.canSeeSky(pos)
+                        + " biome=" + world.getBiome(pos)
+                        + " surface=" + world.getBlockState(pos.below()));
+            }
+            // 3. land check - snow cannot survive on water, a frozen-ocean hit would
+            //    strand the probe with final=0
+            if (world.getBlockState(pos.below()).is(Blocks.WATER)) {
+                continue;
+            }
+            if (getBiomeTemperature(world, pos) <= 0.15F && world.canSeeSky(pos)) {
+                System.out.println("[Snow Accumulation][test] snowy land found at scan index " + (scanCursor - 1)
+                        + " x=" + x + " z=" + z + " y=" + y
+                        + " temp=" + getBiomeTemperature(world, pos)
+                        + " surface=" + world.getBlockState(pos.below()));
+                return pos;
+            }
         }
-        return cold >= 5;
+        if (scanCursor >= SCAN_OFFSETS.length / 2) {
+            scanExhausted = true;
+        }
+        return null;
     }
 
     private static int countSnowInArea(ServerLevel world, BlockPos center, int chunkRadius) {
@@ -391,6 +387,9 @@ public final class SnowAccumulationHandler {
         int maxY = Math.min(world.getHeight(), center.getY() + 40);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
+            if (!world.hasChunk(chunkX, centerChunkZ)) {
+                continue;
+            }
             for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
                 if (!world.hasChunk(chunkX, chunkZ)) {
                     continue;
