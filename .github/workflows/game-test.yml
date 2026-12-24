@@ -48,12 +48,13 @@ jobs:
           echo "eula=true" > eula.txt
           if [ "${{ matrix.world }}" = "flat" ]; then
             printf 'online-mode=false\nspawn-protection=0\nlevel-type=flat\n' > server.properties
-            if [ -n "${{ matrix.plains_pack }}" ]; then
-              # pre-1.19 flat generator rejects the 1.19+ "biome"/"structures" keys
-              printf 'generator-settings={"structures":{},"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}]}\n' >> server.properties
-            else
+            if [ -z "${{ matrix.plains_pack }}" ]; then
+              # 1.19+ honours the flat biome key; the probe spawns in snowy_plains directly
               printf 'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:snowy_plains"}\n' >> server.properties
             fi
+            # pre-1.19 flat generator-settings cannot encode structures without registry
+            # ops; with no generator-settings vanilla defaults to superflat (plains), which
+            # the cold-plains datapack below turns into snowy terrain at spawn.
           else
             # 1.16.5 ignores the flat biome key - a flat world there is always plains,
             # so the probe searches a normal world for a snowy biome instead.
@@ -191,12 +192,13 @@ jobs:
           if [ "${{ matrix.world }}" = "flat" ]; then
             # 1.19+ honours the flat biome key; the probe spawns in snowy_plains directly
             printf 'online-mode=false\nspawn-protection=0\nlevel-type=flat\n' > server.properties
-            if [ -n "${{ matrix.plains_pack }}" ]; then
-              # pre-1.19 flat generator rejects the 1.19+ "biome"/"structures" keys
-              printf 'generator-settings={"structures":{},"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}]}\n' >> server.properties
-            else
+            if [ -z "${{ matrix.plains_pack }}" ]; then
+              # 1.19+ honours the flat biome key; the probe spawns in snowy_plains directly
               printf 'generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:snowy_plains"}\n' >> server.properties
             fi
+            # pre-1.19 flat generator-settings cannot encode structures without registry
+            # ops; with no generator-settings vanilla defaults to superflat (plains), which
+            # the cold-plains datapack below turns into snowy terrain at spawn.
           else
             # pre-1.19 ignores the flat biome key (flat = plains) - run a normal world
             # and let the probe search for a snowy biome
