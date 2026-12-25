@@ -39,6 +39,11 @@ jobs:
         run: |
           ls -la ${{ matrix.variant }}/build/libs
           test -s ${{ matrix.variant }}/build/libs/snowaccumulation-4.0.0.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snowaccumulation-jar-${{ matrix.variant }}
+          path: ${{ matrix.variant }}/build/libs/snowaccumulation-4.0.0.jar
+          if-no-files-found: error
       - name: Install Forge ${{ matrix.mc }} server
         run: |
           set -euo pipefail
@@ -182,6 +187,11 @@ jobs:
         run: |
           ls -la ${{ matrix.variant }}/build/libs
           test -s ${{ matrix.variant }}/build/libs/snowaccumulation-4.0.0.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snowaccumulation-jar-${{ matrix.variant }}
+          path: ${{ matrix.variant }}/build/libs/snowaccumulation-4.0.0.jar
+          if-no-files-found: error
       - name: Install Fabric ${{ matrix.mc }} server
         run: |
           set -euo pipefail
