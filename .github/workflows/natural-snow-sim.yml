@@ -1,0 +1,157 @@
+name: Natural snow accumulation simulation (no mod)
+
+on: [workflow_dispatch, push]
+
+permissions:
+  contents: read
+
+jobs:
+  natural-snow-sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: 1.20.1-forge, mc: '1.20.1', forge: '1.20.1-47.4.0', java: '17', gamerule: 'snowAccumulationHeight', expect_native: 'pass', random_tick_speed: '100' }
+          - { variant: 1.21.11-forge, mc: '1.21.11', forge: '1.21.11-61.2.6', java: '21', gamerule: 'max_snow_accumulation_height', expect_native: 'pass', random_tick_speed: '300' }
+          - { variant: 1.19.2-forge, mc: '1.19.2', forge: '1.19.2-43.3.13', java: '17', gamerule: 'none', expect_native: 'cap1', random_tick_speed: '3' }
+    name: natural-snow-sim (${{ matrix.variant }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: ${{ matrix.java == '17' ? 'temurin' : 'zulu' }}
+          java-version: ${{ matrix.java }}
+      - name: Install vanilla Forge server (NO SnowAccumulation mod)
+        run: |
+          set -euo pipefail
+          mkdir -p server && cd server
+          curl -fsSLO "https://maven.minecraftforge.net/net/minecraftforge/forge/${{ matrix.forge }}/forge-${{ matrix.forge }}-installer.jar"
+          java -jar "forge-${{ matrix.forge }}-installer.jar" --installServer > install.log 2>&1 || { cat install.log; exit 1; }
+          echo "eula=true" > eula.txt
+          cat > server.properties <<'PROPS'
+          online-mode=false
+          spawn-protection=0
+          level-type=flat
+          view-distance=1
+          simulation-distance=2
+          generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:snowy_plains"}
+          PROPS
+          mkdir -p mods
+          printf '[{"uuid":"de1f73edc296a374d9f4886a6d976613","name":"SnowTester","level":4,"bypassesPlayerLimit":false}]\n' > ops.json
+          echo "mods folder contents (must be empty):"
+          ls -la mods
+      - name: Start server and run mineflayer natural-accumulation probe
+        env:
+          MC_VERSION: ${{ matrix.mc }}
+          GAMERULE: ${{ matrix.gamerule }}
+          EXPECT_NATIVE: ${{ matrix.expect_native }}
+          RANDOM_TICK_SPEED: ${{ matrix.random_tick_speed }}
+        run: |
+          set -euo pipefail
+          cd server
+          for attempt in 1 2 3; do
+            rm -f config/fml.toml
+            java @user_jvm_args.txt @libraries/net/minecraftforge/forge/${{ matrix.forge }}/unix_args.txt nogui > server.log 2>&1 &
+            echo $! > server.pid
+            cd ..
+            for i in $(seq 1 100); do
+              grep -q 'Done (' server/server.log 2>/dev/null && break
+              sleep 5
+            done
+            if grep -q 'Done (' server/server.log; then break; fi
+            kill "$(cat server/server.pid)" 2>/dev/null || true
+            sleep 5
+            cd server
+          done
+          grep -q 'Done (' server/server.log || { echo 'FAIL: server did not start'; tail -50 server/server.log; exit 1; }
+          mkdir -p bot && cd bot
+          npm init -y >/dev/null 2>&1
+          npm install mineflayer@4.39.0 --no-save >/dev/null 2>&1
+          cat > bot.js <<'JS'
+          const mineflayer = require('mineflayer');
+          const GR = process.env.GAMERULE;
+          const EXPECT = process.env.EXPECT_NATIVE;
+          const RTS = process.env.RANDOM_TICK_SPEED;
+          const started = Date.now();
+          let cfgDone = false, maxLayers = 0, totalSnow = 0, samples = 0;
+
+          function sample() {
+            const bot = mineflayer.bot;
+            const base = bot.entity.position;
+            const bx = Math.floor(base.x), by = Math.floor(base.y), bz = Math.floor(base.z);
+            let localMax = 0, localTotal = 0;
+            for (let x = bx - 24; x <= bx + 24; x++) {
+              for (let z = bz - 24; z <= bz + 24; z++) {
+                for (let y = by - 8; y <= by + 12; y++) {
+                  const b = bot.world.getBlock({ x, y, z });
+                  if (b && b.name === 'snow') {
+                    const layers = parseInt(b.properties && b.properties.layers || '1', 10);
+                    localTotal++;
+                    if (layers > localMax) localMax = layers;
+                  }
+                }
+              }
+            }
+            totalSnow = localTotal;
+            maxLayers = Math.max(maxLayers, localMax);
+            samples++;
+            const secs = Math.round((Date.now() - started) / 1000);
+            console.log(`NATURAL_SNOW_SIM: secs=${secs} samples=${samples} maxLayers=${maxLayers} totalSnow=${totalSnow} biome=${GR}`);
+            if (EXPECT === 'pass' && maxLayers >= 4) {
+              console.log(`NATURAL_SNOW_SIM_RESULT: PASS maxLayers=${maxLayers} totalSnow=${totalSnow} gamerule=${GR}=8 randomTickSpeed=${RTS} mod=none`);
+              process.exit(0);
+            }
+            if (EXPECT === 'cap1' && secs >= 180) {
+              // Pre-1.19.3 vanilla has no snowAccumulationHeight gamerule: natural snow caps at 1 layer.
+              const ok = maxLayers <= 1 && totalSnow > 0;
+              console.log(`NATURAL_SNOW_SIM_RESULT: ${ok ? 'PASS' : 'FAIL'} maxLayers=${maxLayers} totalSnow=${totalSnow} no_gamerule=vanilla_cap1`);
+              process.exit(ok ? 0 : 1);
+            }
+          }
+
+          function join(attempt) {
+            const bot = mineflayer.createBot({ host: '127.0.0.1', port: 25565, username: 'SnowTester', auth: 'offline', version: process.env.MC_VERSION });
+            mineflayer.bot = bot;
+            bot.once('spawn', () => {
+              console.log('BOT: spawned at ' + JSON.stringify(bot.entity.position));
+              if (GR !== 'none') bot.chat(`/gamerule ${GR} 8`);
+              bot.chat(`/gamerule randomTickSpeed ${RTS}`);
+              bot.chat('/gamerule doWeatherCycle false');
+              bot.chat('/weather rain 1000000');
+              cfgDone = true;
+            });
+            bot.on('error', (e) => console.log('BOT error: ' + e.message));
+            bot.on('kicked', (r) => console.log('BOT kicked: ' + r));
+            bot.on('end', (r) => { if (attempt < 10) { console.log('BOT: reconnecting (' + r + ')'); setTimeout(() => join(attempt + 1), 5000); } });
+          }
+          join(1);
+          setTimeout(() => { if (cfgDone) sample(); }, 8000);
+          setInterval(() => { if (cfgDone) sample(); }, 10000);
+          setTimeout(() => {
+            console.log(`NATURAL_SNOW_SIM_RESULT: FAIL timeout maxLayers=${maxLayers} totalSnow=${totalSnow} gamerule=${GR}=8`);
+            process.exit(1);
+          }, 9 * 60 * 1000);
+          JS
+          MC_VERSION="$MC_VERSION" GAMERULE="$GAMERULE" EXPECT_NATIVE="$EXPECT_NATIVE" RANDOM_TICK_SPEED="$RANDOM_TICK_SPEED" node bot.js > bot.log 2>&1 &
+          BOT_PID=$!
+          cd ..
+          for i in $(seq 1 120); do
+            grep -q 'NATURAL_SNOW_SIM_RESULT:' bot/bot.log 2>/dev/null && break
+            sleep 5
+          done
+          kill "$BOT_PID" 2>/dev/null || true
+          kill "$(cat server/server.pid)" 2>/dev/null || true
+          echo '=== bot result ==='
+          grep -E 'BOT:|NATURAL_SNOW_SIM' bot/bot.log | tail -20 || true
+          echo '=== server weather / gamerule lines ==='
+          grep -iE 'gamerule|weather|snowAccumulation' server/server.log | tail -10 || true
+          grep -q 'NATURAL_SNOW_SIM_RESULT: PASS' bot/bot.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: natural-snow-sim-${{ matrix.variant }}
+          path: |
+            bot/bot.log
+            server/server.log
