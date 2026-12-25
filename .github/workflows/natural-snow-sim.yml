@@ -51,9 +51,11 @@ jobs:
         run: |
           set -euo pipefail
           cd server
+          mkfifo cmd.fifo
+          exec 3<>cmd.fifo
           for attempt in 1 2 3; do
             rm -f config/fml.toml
-            java @user_jvm_args.txt @libraries/net/minecraftforge/forge/${{ matrix.forge }}/unix_args.txt nogui > server.log 2>&1 &
+            java @user_jvm_args.txt @libraries/net/minecraftforge/forge/${{ matrix.forge }}/unix_args.txt nogui < cmd.fifo > server.log 2>&1 &
             echo $! > server.pid
             cd ..
             for i in $(seq 1 100); do
@@ -66,6 +68,13 @@ jobs:
             cd server
           done
           grep -q 'Done (' server/server.log || { echo 'FAIL: server did not start'; tail -50 server/server.log; exit 1; }
+          if [ "$GAMERULE" != 'none' ]; then echo "gamerule $GAMERULE 8" >&3; fi
+          echo "gamerule randomTickSpeed $RANDOM_TICK_SPEED" >&3
+          echo 'gamerule doWeatherCycle false' >&3
+          echo 'gamerule doMobSpawning false' >&3
+          echo 'time set 6000' >&3
+          echo 'weather rain 1000000' >&3
+          sleep 3
           mkdir -p bot && cd bot
           npm init -y >/dev/null 2>&1
           npm install mineflayer@4.39.0 --no-save >/dev/null 2>&1
@@ -115,10 +124,6 @@ jobs:
             mineflayer.bot = bot;
             bot.once('spawn', () => {
               console.log('BOT: spawned at ' + JSON.stringify(bot.entity.position));
-              if (GR !== 'none') bot.chat(`/gamerule ${GR} 8`);
-              bot.chat(`/gamerule randomTickSpeed ${RTS}`);
-              bot.chat('/gamerule doWeatherCycle false');
-              bot.chat('/weather rain 1000000');
               cfgDone = true;
             });
             bot.on('messagestr', (m) => console.log('CHAT: ' + m));
