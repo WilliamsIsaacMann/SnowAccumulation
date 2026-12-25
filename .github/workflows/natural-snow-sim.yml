@@ -79,13 +79,12 @@ jobs:
 
           function sample() {
             const bot = mineflayer.bot;
-            const base = bot.entity.position;
-            const bx = Math.floor(base.x), by = Math.floor(base.y), bz = Math.floor(base.z);
+            const base = bot.entity.position.floored();
             let localMax = 0, localTotal = 0;
-            for (let x = bx - 24; x <= bx + 24; x++) {
-              for (let z = bz - 24; z <= bz + 24; z++) {
-                for (let y = by - 8; y <= by + 12; y++) {
-                  const b = bot.world.getBlock({ x, y, z });
+            for (let dx = -24; dx <= 24; dx++) {
+              for (let dz = -24; dz <= 24; dz++) {
+                for (let dy = -8; dy <= 12; dy++) {
+                  const b = bot.world.getBlock(base.offset(dx, dy, dz));
                   if (b && b.name === 'snow') {
                     const layers = parseInt(b.properties && b.properties.layers || '1', 10);
                     localTotal++;
@@ -122,6 +121,7 @@ jobs:
               bot.chat('/weather rain 1000000');
               cfgDone = true;
             });
+            bot.on('messagestr', (m) => console.log('CHAT: ' + m));
             bot.on('error', (e) => console.log('BOT error: ' + e.message));
             bot.on('kicked', (r) => console.log('BOT kicked: ' + r));
             bot.on('end', (r) => { if (attempt < 10) { console.log('BOT: reconnecting (' + r + ')'); setTimeout(() => join(attempt + 1), 5000); } });
