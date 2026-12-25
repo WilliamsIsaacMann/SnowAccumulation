@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,6 +22,9 @@ public final class SnowAccumulationHandler {
 
     // In-game probe (GitHub Actions): -Dsnowaccumulation.testTicks=6000
     private static final int TEST_TICKS = Integer.getInteger("snowaccumulation.testTicks", 0);
+    // Simulation-only switch: skip our own snow placement entirely and let vanilla
+    // snowfall accumulate with the gamerule driven by maxSnowHeight (clamped to 8).
+    private static final boolean NATIVE_ONLY = Boolean.getBoolean("snowaccumulation.nativeOnly");
     private static boolean testSetupDone = false;
     private static boolean testFinished = false;
     private static int testElapsed = 0;
@@ -46,6 +50,9 @@ public final class SnowAccumulationHandler {
 
         if (TEST_TICKS > 0 && !testFinished) {
             runTestProbe(world);
+        }
+        if (NATIVE_ONLY) {
+            return;
         }
 
         configCheckCounter++;
@@ -247,6 +254,12 @@ public final class SnowAccumulationHandler {
             }
             player.teleportTo(snowyPos.getX() + 0.5D, snowyPos.getY() + 1.0D, snowyPos.getZ() + 0.5D);
             world.setWeatherParameters(0, TEST_TICKS + 4000, true, false);
+            if (NATIVE_ONLY) {
+                int nativeCap = Math.min(SnowAccumulationConfig.getMaxSnowHeight(), 8);
+                world.getGameRules().get(GameRules.RULE_SNOW_ACCUMULATION_HEIGHT).set(nativeCap, world.getServer());
+                System.out.println("[Snow Accumulation][test] nativeOnly=true: custom placement OFF, "
+                        + "vanilla snowAccumulationHeight=" + nativeCap);
+            }
             if (!world.isRaining()) {
                 // rainLevel lerps toward 1 over a few ticks - retry on the next tick
                 return;
@@ -269,15 +282,50 @@ public final class SnowAccumulationHandler {
 
         if (testElapsed >= TEST_TICKS) {
             int finalCount = countSnowInArea(world, player.blockPosition(), 3);
-            boolean pass = finalCount > testBaseline;
+            int maxColumn = maxColumnLayers(world, player.blockPosition(), 3);
+            boolean pass = NATIVE_ONLY ? maxColumn > 3 : finalCount > testBaseline;
             System.out.println("SNOW_ACCUMULATION_TEST_RESULT: " + (pass ? "PASS" : "FAIL")
                     + " baseline=" + testBaseline
                     + " final=" + finalCount
+                    + " maxColumnLayers=" + maxColumn
+                    + " nativeOnly=" + NATIVE_ONLY
                     + " ticks=" + testElapsed
                     + " rain=" + world.isRaining()
                     + " biome=" + world.getBiome(player.blockPosition()));
             testFinished = true;
         }
+    }
+
+    private static int maxColumnLayers(ServerLevel world, BlockPos center, int chunkRadius) {
+        int centerChunkX = center.getX() >> 4;
+        int centerChunkZ = center.getZ() >> 4;
+        int best = 0;
+        int minY = Math.max(world.getMinBuildHeight(), center.getY() - 40);
+        int maxY = Math.min(world.getMaxBuildHeight(), center.getY() + 40);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
+            for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
+                if (!world.hasChunk(chunkX, chunkZ)) {
+                    continue;
+                }
+                for (int x = (chunkX << 4); x < (chunkX << 4) + 16; x++) {
+                    for (int z = (chunkZ << 4); z < (chunkZ << 4) + 16; z++) {
+                        int column = 0;
+                        for (int y = minY; y < maxY; y++) {
+                            BlockState state = world.getBlockState(cursor.set(x, y, z));
+                            if (isSnow(state)) {
+                                column += state.getValue(SnowLayerBlock.LAYERS);
+                            } else if (column > 0) {
+                                best = Math.max(best, column);
+                                column = 0;
+                            }
+                        }
+                        best = Math.max(best, column);
+                    }
+                }
+            }
+        }
+        return best;
     }
 
     private static BlockPos findSnowyColumn(ServerLevel world, BlockPos origin) {
