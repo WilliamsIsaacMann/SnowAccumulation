@@ -256,7 +256,8 @@ public final class SnowAccumulationHandler {
             world.setWeatherParameters(0, TEST_TICKS + 4000, true, false);
             if (NATIVE_ONLY) {
                 int nativeCap = Math.min(SnowAccumulationConfig.getMaxSnowHeight(), 8);
-                world.getGameRules().get(GameRules.RULE_SNOW_ACCUMULATION_HEIGHT).set(nativeCap, world.getServer());
+                ((GameRules.IntegerValue) world.getGameRules().getRule(GameRules.RULE_SNOW_ACCUMULATION_HEIGHT))
+                        .set(nativeCap, world.getServer());
                 System.out.println("[Snow Accumulation][test] nativeOnly=true: custom placement OFF, "
                         + "vanilla snowAccumulationHeight=" + nativeCap);
             }
