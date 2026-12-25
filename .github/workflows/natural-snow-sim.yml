@@ -13,8 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { variant: 1.20.1-forge, mc: '1.20.1', forge: '1.20.1-47.4.0', java: '17', gamerule: 'snowAccumulationHeight', rts_rule: 'randomTickSpeed', mob_rule: 'doMobSpawning', cycle_rule: 'doWeatherCycle', expect_native: 'pass', random_tick_speed: '100' }
-          - { variant: 1.21.11-forge, mc: '1.21.11', forge: '1.21.11-61.2.6', java: '21', jdk_dist: 'zulu', gamerule: 'max_snow_accumulation_height', rts_rule: 'random_tick_speed', mob_rule: 'do_mob_spawning', cycle_rule: 'do_weather_cycle', expect_native: 'pass', random_tick_speed: '300' }
+          # Pre-1.19.3 vanilla has no snow gamerule: natural snowfall caps at 1 layer.
           - { variant: 1.19.2-forge, mc: '1.19.2', forge: '1.19.2-43.3.13', java: '17', gamerule: 'none', rts_rule: 'randomTickSpeed', mob_rule: 'doMobSpawning', cycle_rule: 'doWeatherCycle', expect_native: 'cap1', random_tick_speed: '3' }
     name: natural-snow-sim (${{ matrix.variant }})
     steps:

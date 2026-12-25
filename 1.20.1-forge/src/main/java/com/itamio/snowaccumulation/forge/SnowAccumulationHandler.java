@@ -254,16 +254,16 @@ public final class SnowAccumulationHandler {
             }
             player.teleportTo(snowyPos.getX() + 0.5D, snowyPos.getY() + 1.0D, snowyPos.getZ() + 0.5D);
             world.setWeatherParameters(0, TEST_TICKS + 4000, true, false);
+            if (!world.isRaining()) {
+                // rainLevel lerps toward 1 over a few ticks - retry on the next tick
+                return;
+            }
             if (NATIVE_ONLY) {
                 int nativeCap = Math.min(SnowAccumulationConfig.getMaxSnowHeight(), 8);
                 ((GameRules.IntegerValue) world.getGameRules().getRule(GameRules.RULE_SNOW_ACCUMULATION_HEIGHT))
                         .set(nativeCap, world.getServer());
                 System.out.println("[Snow Accumulation][test] nativeOnly=true: custom placement OFF, "
                         + "vanilla snowAccumulationHeight=" + nativeCap);
-            }
-            if (!world.isRaining()) {
-                // rainLevel lerps toward 1 over a few ticks - retry on the next tick
-                return;
             }
             testBaseline = countSnowInArea(world, snowyPos, 3);
             testLast = testBaseline;
