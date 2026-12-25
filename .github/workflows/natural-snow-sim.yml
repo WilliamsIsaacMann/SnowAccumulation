@@ -14,14 +14,14 @@ jobs:
       matrix:
         include:
           - { variant: 1.20.1-forge, mc: '1.20.1', forge: '1.20.1-47.4.0', java: '17', gamerule: 'snowAccumulationHeight', expect_native: 'pass', random_tick_speed: '100' }
-          - { variant: 1.21.11-forge, mc: '1.21.11', forge: '1.21.11-61.2.6', java: '21', gamerule: 'max_snow_accumulation_height', expect_native: 'pass', random_tick_speed: '300' }
+          - { variant: 1.21.11-forge, mc: '1.21.11', forge: '1.21.11-61.2.6', java: '21', jdk_dist: 'zulu', gamerule: 'max_snow_accumulation_height', expect_native: 'pass', random_tick_speed: '300' }
           - { variant: 1.19.2-forge, mc: '1.19.2', forge: '1.19.2-43.3.13', java: '17', gamerule: 'none', expect_native: 'cap1', random_tick_speed: '3' }
     name: natural-snow-sim (${{ matrix.variant }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
         with:
-          distribution: "${{ matrix.java == '17' ? 'temurin' : 'zulu' }}"
+          distribution: ${{ matrix.jdk_dist || 'temurin' }}
           java-version: ${{ matrix.java }}
       - name: Install vanilla Forge server (NO SnowAccumulation mod)
         run: |
