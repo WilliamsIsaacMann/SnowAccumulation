@@ -25,25 +25,26 @@ chunk around players (1/16 chance per chunk per tick on 1.20.1; `randomTickSpeed
 attempts per chunk per tick on 1.21.11, i.e. also 1/16 at the default). Snow is
 not confined to the player's own chunk, and the mod never accelerates vanilla's
 placement rate. In-game CI measurements over 8000 ticks (~6.7 min) of continuous
-snowfall (`coverage-rate-sim.yml`):
+snowfall with the shipped default config (`coverage-rate-sim.yml`, run
+`51949933906`; coverage percentages vary slightly run to run with random ticks):
 
 | Variant | Cap | Coverage 0-1 chunks | Coverage 5-7 chunks | Coverage 8-10 chunks | Avg layers / snowy column | Max column |
 |---|---|---|---|---|---|---|
-| 1.21.11-forge | 8 | 85.5% | 85.7% | 85.7% | 2.27–2.29 | 8 |
-| 1.20.1-forge | 8 | 86.0% | 66.5% | 0.8% (outside 1.20.1 tick radius) | 2.27–2.35 | 8 |
-| 1.20.1-forge control | 1 | 86.6% | 66.6% | 0.8% | 1.00 | 1 |
-| 1.19.2-forge (legacy) | 16 | 87.5% | 66.7% | 0.8% | 1.53–1.57 | 5–8 |
+| 1.21.11-forge | 8 | 85.8% | 85.8% | 77.3% | 2.19–2.30 | 8 |
+| 1.20.1-forge | 8 | 78.9% | 65.3% | 0.8% (outside 1.20.1 tick radius) | 2.26–2.29 | 8 |
+| 1.20.1-forge control | 1 | 86.0% | 66.9% | 0.8% | 1.00 | 1 |
+| 1.19.2-forge (legacy) | 16 | 84.1% | 66.6% | 1.2% | 1.48–1.59 | 6–13 |
 
-The cap-1 control has identical coverage to cap-8, proving the mod adds no
-snow placement or rate beyond raising the layer cap.
+The cap-1 control has the same coverage as cap-8 with avg 1.00 / max 1 layer,
+proving the mod adds no snow placement or rate beyond raising the layer cap.
 
 ## How the rate compares to other snow mods
 
 Primary-source comparison. Base = the vanilla `ServerLevel.tickChunk` →
 `tickPrecipitation` cadence (1/16 per ticked chunk per tick on 1.20.1;
 `randomTickSpeed/48` on 1.21.11, i.e. also 1/16 at the default `3`) verified
-by decompiling the vanilla jars and in-game CI runs `51933795604` /
-`51937872939`:
+by decompiling the vanilla jars (javap of 1.20.1 `aif.class` and 1.21.11
+`axf.class`) and in-game CI runs `51933795604`, `51937872939`, `51949933906`:
 
 | Mod | Precipitation cadence | Extra attempts | Max layers |
 |---|---|---|---|
@@ -57,7 +58,7 @@ Real Magic! and IMB11 Snow (within their 1–3× per-biome extra-attempt band),
 with cap 8 (above SRM's default 6, matching IMB11's snowy plains 8), and no
 custom extra placement. On pre-1.19.3 (no vanilla gamerule), our growth pass
 runs 8 column updates/tick spread across `chunkRadius=8` on top of vanilla's
-1-layer snowfall (~1.56 avg layers after 8000 ticks vs 2.28 on modern
+1-layer snowfall (~1.57 avg layers after 8000 ticks vs 2.27 on modern
 variants), so snow deepens properly at a comparable pace without reintroducing
 a custom bare-ground placement rule.
 
