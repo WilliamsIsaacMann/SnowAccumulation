@@ -68,7 +68,7 @@ public final class SnowAccumulationHandler {
                 + " (config maxSnowHeight=" + SnowAccumulationConfig.getMaxSnowHeight() + ")");
     }
 
-    private static int getBiomeTemperature(ServerLevel world, BlockPos pos) {
+    private static float getBiomeTemperature(ServerLevel world, BlockPos pos) {
         return world.getBiome(pos).value().getBaseTemperature();
     }
 
