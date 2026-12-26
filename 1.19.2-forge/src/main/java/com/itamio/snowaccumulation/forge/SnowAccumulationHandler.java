@@ -22,6 +22,7 @@ public final class SnowAccumulationHandler {
 
     // In-game probe (GitHub Actions): -Dsnowaccumulation.testTicks=6000
     private static final int TEST_TICKS = Integer.getInteger("snowaccumulation.testTicks", 0);
+    private static final boolean COVERAGE_PROBE = Boolean.getBoolean("snowaccumulation.coverageProbe");
     private static boolean testSetupDone = false;
     private static boolean testFinished = false;
     private static int testElapsed = 0;
@@ -255,6 +256,9 @@ public final class SnowAccumulationHandler {
         if (testElapsed % 600 == 0) {
             testLast = countSnowInArea(world, player.blockPosition(), 3);
             System.out.println("[Snow Accumulation][test] tick=" + testElapsed + " layers=" + testLast);
+            if (COVERAGE_PROBE) {
+                logCoverageBuckets(world, player.blockPosition(), testElapsed);
+            }
         }
 
         if (testElapsed >= TEST_TICKS) {
@@ -266,6 +270,9 @@ public final class SnowAccumulationHandler {
                     + " ticks=" + testElapsed
                     + " rain=" + world.isRaining()
                     + " biome=" + world.getBiome(player.blockPosition()));
+            if (COVERAGE_PROBE) {
+                logCoverageBuckets(world, player.blockPosition(), testElapsed);
+            }
             testFinished = true;
         }
     }
@@ -325,5 +332,63 @@ public final class SnowAccumulationHandler {
             }
         }
         return total;
+    }
+
+    // Test-only coverage/rate probe across loaded chunks in the simulation square.
+    private static void logCoverageBuckets(ServerLevel world, BlockPos center, int tick) {
+        int pcx = center.getX() >> 4;
+        int pcz = center.getZ() >> 4;
+        int radius = 10;
+        int[][] buckets = new int[4][5];
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                int dist = Math.max(Math.abs(dx), Math.abs(dz));
+                int ring = dist <= 1 ? 0 : dist <= 4 ? 1 : dist <= 7 ? 2 : 3;
+                int cx = pcx + dx;
+                int cz = pcz + dz;
+                if (!world.hasChunk(cx, cz)) {
+                    continue;
+                }
+                buckets[ring][4]++;
+                for (int x = cx << 4; x < (cx << 4) + 16; x++) {
+                    for (int z = cz << 4; z < (cz << 4) + 16; z++) {
+                        buckets[ring][0]++;
+                        int topY = Math.min(world.getMaxBuildHeight() - 1, world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 2);
+                        int minY = Math.max(world.getMinBuildHeight(), topY - 10);
+                        int column = 0;
+                        int best = 0;
+                        for (int y = topY; y >= minY; y--) {
+                            BlockState state = world.getBlockState(cursor.set(x, y, z));
+                            if (isSnow(state)) {
+                                column += state.getValue(SnowLayerBlock.LAYERS);
+                            } else if (column > 0) {
+                                best = Math.max(best, column);
+                                column = 0;
+                            }
+                        }
+                        best = Math.max(best, column);
+                        if (best > 0) {
+                            buckets[ring][1]++;
+                            buckets[ring][2] += best;
+                            buckets[ring][3] = Math.max(buckets[ring][3], best);
+                        }
+                    }
+                }
+            }
+        }
+        System.out.println("SNOW_COVERAGE_SUMMARY tick=" + tick + " maxSnowHeight=" + SnowAccumulationConfig.getMaxSnowHeight()
+                + " chunkRadius=" + SnowAccumulationConfig.getChunkRadius()
+                + " accumulationSpeed=" + SnowAccumulationConfig.getAccumulationSpeed());
+        String[] names = {"0-1", "2-4", "5-7", "8-10"};
+        for (int r = 0; r < 4; r++) {
+            double pct = buckets[r][0] > 0 ? 100.0 * buckets[r][1] / buckets[r][0] : 0.0;
+            double avg = buckets[r][1] > 0 ? (double) buckets[r][2] / buckets[r][1] : 0.0;
+            System.out.println("SNOW_COVERAGE_BUCKET tick=" + tick + " ringChunks=" + names[r]
+                    + " loadedChunks=" + buckets[r][4] + " columns=" + buckets[r][0]
+                    + " snowyColumns=" + buckets[r][1] + " coveragePct=" + String.format("%.1f", pct)
+                    + " totalLayers=" + buckets[r][2] + " avgLayersPerSnowyColumn=" + String.format("%.2f", avg)
+                    + " maxColumnLayers=" + buckets[r][3]);
+        }
     }
 }

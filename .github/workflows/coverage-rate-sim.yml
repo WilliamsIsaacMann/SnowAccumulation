@@ -1,0 +1,148 @@
+name: Coverage and natural rate verification (default randomTickSpeed)
+
+on: [workflow_dispatch, push]
+
+permissions:
+  contents: read
+
+jobs:
+  coverage-rate-sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: 1.20.1-forge, mc: '1.20.1', forge: '1.20.1-47.4.0', java: '17', max_height: '16' }
+          - { variant: 1.20.1-forge, mc: '1.20.1', forge: '1.20.1-47.4.0', java: '17', max_height: '1', tag: cap1-control }
+          - { variant: 1.21.11-forge, mc: '1.21.11', forge: '1.21.11-61.2.6', java: '21', max_height: '16' }
+          - { variant: 1.19.2-forge, mc: '1.19.2', forge: '1.19.2-43.3.13', java: '17', max_height: '16' }
+    name: coverage-rate (${{ matrix.variant }} maxSnowHeight=${{ matrix.max_height }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: ${{ matrix.jdk_dist || 'temurin' }}
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Build ${{ matrix.variant }}
+        working-directory: ${{ matrix.variant }}
+        run: ./gradlew clean build --no-daemon --stacktrace
+      - name: Start Forge server with coverage probe (default randomTickSpeed=3)
+        env:
+          MC_VERSION: ${{ matrix.mc }}
+          MAX_HEIGHT: ${{ matrix.max_height }}
+        run: |
+          set -euo pipefail
+          mkdir -p server && cd server
+          curl -fsSLO "https://maven.minecraftforge.net/net/minecraftforge/forge/${{ matrix.forge }}/forge-${{ matrix.forge }}-installer.jar"
+          java -jar "forge-${{ matrix.forge }}-installer.jar" --installServer > install.log 2>&1 || { cat install.log; exit 1; }
+          echo "eula=true" > eula.txt
+          cat > server.properties <<'PROPS'
+          online-mode=false
+          spawn-protection=0
+          level-type=flat
+          view-distance=10
+          simulation-distance=10
+          generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:snowy_plains"}
+          PROPS
+          mkdir -p mods config/snowaccumulation
+          cp ../${{ matrix.variant }}/build/libs/snowaccumulation-4.1.0.jar mods/
+          cat > config/snowaccumulation/config.txt <<CFG
+          maxSnowHeight=$MAX_HEIGHT
+          chunkRadius=8
+          accumulationSpeed=20
+          blocksPerChunk=1
+          chunksPerTick=1
+          debug=false
+          CFG
+          printf -- '-Dsnowaccumulation.testTicks=8000\n-Dsnowaccumulation.testRandomTickSpeed=3\n-Dsnowaccumulation.coverageProbe=true\n' > user_jvm_args.txt
+          mkfifo cmd.fifo
+          exec 3<>cmd.fifo
+          for attempt in 1 2 3; do
+            rm -f config/fml.toml
+            java @user_jvm_args.txt @libraries/net/minecraftforge/forge/${{ matrix.forge }}/unix_args.txt nogui < cmd.fifo > server.log 2>&1 &
+            echo $! > server.pid
+            cd ..
+            for i in $(seq 1 100); do
+              grep -q 'Done (' server/server.log 2>/dev/null && break
+              sleep 5
+            done
+            if grep -q 'Done (' server/server.log; then break; fi
+            kill "$(cat server/server.pid)" 2>/dev/null || true
+            sleep 5
+            cd server
+          done
+          grep -q 'Done (' server/server.log || { echo 'FAIL: server did not start'; tail -50 server/server.log; exit 1; }
+          echo 'gamerule doWeatherCycle false' >&3
+          echo 'gamerule doMobSpawning false' >&3
+          echo 'time set 6000' >&3
+          mkdir -p bot && cd bot
+          npm init -y >/dev/null 2>&1
+          npm install mineflayer@4.39.0 --no-save >/dev/null 2>&1
+          cat > bot.js <<'JS'
+          const mineflayer = require('mineflayer');
+          function join(attempt) {
+            const bot = mineflayer.createBot({ host: '127.0.0.1', port: 25565, username: 'SnowTester', auth: 'offline', version: process.env.MC_VERSION });
+            bot.once('spawn', () => console.log('BOT: spawned'));
+            bot.on('error', (e) => console.log('BOT error: ' + e.message));
+            bot.on('end', (r) => { if (attempt < 10) setTimeout(() => join(attempt + 1), 5000); });
+          }
+          join(1);
+          setTimeout(() => process.exit(0), 12 * 60 * 1000);
+          JS
+          MC_VERSION="$MC_VERSION" node bot.js > bot.log 2>&1 &
+          BOT_PID=$!
+          cd ..
+          for i in $(seq 1 160); do
+            grep -q 'SNOW_ACCUMULATION_TEST_RESULT:' server/server.log 2>/dev/null && break
+            sleep 5
+          done
+          kill "$BOT_PID" 2>/dev/null || true
+          kill "$(cat server/server.pid)" 2>/dev/null || true
+          echo '=== probe result ==='
+          grep -E 'SNOW_COVERAGE_SUMMARY|SNOW_COVERAGE_BUCKET|SNOW_ACCUMULATION_TEST_RESULT|vanilla snow ticking enabled' server/server.log | tail -25 || true
+          python3 - <<'PY'
+          import os, re, sys
+          text = open('server/server.log', errors='replace').read()
+          if 'SNOW_ACCUMULATION_TEST_RESULT: PASS' not in text:
+              print('FAIL: no in-game PASS marker')
+              sys.exit(1)
+          buckets = {}
+          for line in text.splitlines():
+              m = re.search(r'SNOW_COVERAGE_BUCKET tick=(\d+) ringChunks=([\d-]+) .* coveragePct=([\d.]+) totalLayers=(\d+) avgLayersPerSnowyColumn=([\d.]+) maxColumnLayers=(\d+)', line)
+              if m:
+                  tick = int(m.group(1))
+                  buckets[tick] = buckets.get(tick, {})
+                  buckets[tick][m.group(2)] = dict(coverage=float(m.group(3)), layers=int(m.group(4)), avg=float(m.group(5)), maxcol=int(m.group(6)))
+          if not buckets:
+              print('FAIL: no coverage buckets')
+              sys.exit(1)
+          final = max(buckets)
+          b = buckets[final]
+          print('final coverage tick=', final, b)
+          rings = ['0-1', '2-4', '5-7', '8-10']
+          if any(r not in b for r in rings):
+              print('FAIL: missing rings', rings, 'got', list(b))
+              sys.exit(1)
+          cap1 = os.environ.get('MAX_HEIGHT') == '1'
+          if cap1:
+              ok = all(b[r]['maxcol'] <= 1 for r in rings)
+              print('cap1 control:', 'PASS' if ok else 'FAIL', '(maxColumnLayers must stay <= 1)')
+              sys.exit(0 if ok else 1)
+          inner, outer = b['0-1']['coverage'], b['8-10']['coverage']
+          ratio = outer / inner if inner > 0 else 0
+          ok = outer > 1.0 and ratio >= 0.6 and max(b[r]['maxcol'] for r in rings) > 3
+          print('coverage ratio outer/inner=%.2f' % ratio, 'PASS' if ok else 'FAIL',
+                '(outer coverage >1%% and >=60%% of inner, maxColumnLayers > 3)')
+          sys.exit(0 if ok else 1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-rate-${{ matrix.variant }}-${{ matrix.tag || format('cap{0}', matrix.max_height) }}
+          path: |
+            server/server.log
+            bot/bot.log
