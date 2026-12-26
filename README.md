@@ -37,6 +37,30 @@ snowfall (`coverage-rate-sim.yml`):
 The cap-1 control has identical coverage to cap-8, proving the mod adds no
 snow placement or rate beyond raising the layer cap.
 
+## How the rate compares to other snow mods
+
+Primary-source comparison. Base = the vanilla `ServerLevel.tickChunk` →
+`tickPrecipitation` cadence (1/16 per ticked chunk per tick on 1.20.1;
+`randomTickSpeed/48` on 1.21.11, i.e. also 1/16 at the default `3`) verified
+by decompiling the vanilla jars and in-game CI runs `51933795604` /
+`51937872939`:
+
+| Mod | Precipitation cadence | Extra attempts | Max layers |
+|---|---|---|---|
+| **Snow Accumulation (ours, 1.19.3+)** | 1× vanilla | none | 8 (vanilla gamerule cap) |
+| Snow! Real Magic! (`snow-real-magic`) | 1× vanilla (`ServerLevelMixin` replaces `tickPrecipitation` body with `WorldTickHandler.tick`, same cadence) | default-on `blockSnowAccumulation=true` leaf snow + `blockSnowSpread=true` (`80%` chance) probes, max 256 probes × 16 ticks, gated by `CommonProxy.snowAccumulationNow` (default thunderstorms only: `accumulatesDuringSnowfall=false`, `accumulatesDuringSnowstorm=true`) | 6 default (`accumulation.maxLayers`) |
+| Snow (`IMB11`, formerly Snow Under Trees Fabric) | 1× vanilla (`ServerLevelMixin` wraps `Biome.shouldSnow` inside `tickPrecipitation`) | per-biome `accumulation_rate`: 1× default, 1.5× snowy taiga, 2× snowy plains, 3× ice spikes | profile `max_layers` 2 (cold/frozen), 4 (taiga), 8 (snowy plains), 12 (ice spikes), further clamped by vanilla gamerule and `SnowColumn.MAX_LAYERS=12` |
+| Snow Accumulation 3.0.0 (original Itamio mod) | custom scheduler, not vanilla precipitation | `accumulationSpeed=20`, `chunksPerTick=1`, `blocksPerChunk=1`, `chunkRadius=8` (0.05 attempts/tick near player, places bare-ground snow) | 16 (own counter) |
+
+So on 1.19.3+ our rate uses the same base precipitation cadence as Snow!
+Real Magic! and IMB11 Snow (within their 1–3× per-biome extra-attempt band),
+with cap 8 (above SRM's default 6, matching IMB11's snowy plains 8), and no
+custom extra placement. On pre-1.19.3 (no vanilla gamerule), our growth pass
+runs 8 column updates/tick spread across `chunkRadius=8` on top of vanilla's
+1-layer snowfall (~1.56 avg layers after 8000 ticks vs 2.28 on modern
+variants), so snow deepens properly at a comparable pace without reintroducing
+a custom bare-ground placement rule.
+
 ## Configuration
 
 `config/snowaccumulation/config.txt` (created on first run, reloaded while the
@@ -44,8 +68,10 @@ server is running):
 
 - `maxSnowHeight=16` — target snow depth in layers; effective cap is `1..8` on
   1.19.3+ via the vanilla gamerule, and up to 16 on older versions.
-- `chunkRadius=8`, `accumulationSpeed`, `blocksPerChunk`, `chunksPerTick`,
-  `debug` — legacy growth-scan controls (ignored on 1.19.3+).
+- `chunkRadius=8`, `accumulationSpeed=4`, `blocksPerChunk=8`,
+  `chunksPerTick=4`, `debug` — legacy growth-scan controls (ignored on 1.19.3+).
+  `configVersion=2` migrations rewrite an older untouched default
+  (`20/1/1`) to the tuned `4/8/4` defaults while preserving custom values.
 
 ## Variants
 

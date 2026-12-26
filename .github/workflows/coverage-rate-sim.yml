@@ -54,9 +54,6 @@ jobs:
           cat > config/snowaccumulation/config.txt <<CFG
           maxSnowHeight=$MAX_HEIGHT
           chunkRadius=8
-          accumulationSpeed=4
-          blocksPerChunk=8
-          chunksPerTick=4
           debug=false
           CFG
           printf -- '-Dsnowaccumulation.testTicks=8000\n-Dsnowaccumulation.testRandomTickSpeed=3\n-Dsnowaccumulation.coverageProbe=true\n' > user_jvm_args.txt
@@ -104,7 +101,7 @@ jobs:
           kill "$BOT_PID" 2>/dev/null || true
           kill "$(cat server/server.pid)" 2>/dev/null || true
           echo '=== probe result ==='
-          grep -E 'SNOW_COVERAGE_SUMMARY|SNOW_COVERAGE_BUCKET|SNOW_ACCUMULATION_TEST_RESULT|vanilla snow ticking enabled' server/server.log | tail -25 || true
+          grep -E 'SNOW_COVERAGE_SUMMARY|SNOW_COVERAGE_BUCKET|SNOW_ACCUMULATION_TEST_RESULT|vanilla snow ticking enabled|Config reloaded|Migrated legacy default rate' server/server.log | tail -30 || true
           python3 - <<'PY'
           import os, re, sys
           text = open('server/server.log', errors='replace').read()

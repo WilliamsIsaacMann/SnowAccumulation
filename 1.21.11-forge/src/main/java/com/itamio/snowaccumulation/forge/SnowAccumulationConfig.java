@@ -11,6 +11,7 @@ import java.nio.file.attribute.FileTime;
 public final class SnowAccumulationConfig {
     private static final Path CONFIG_DIR = Paths.get("config", "snowaccumulation");
     private static final Path CONFIG_FILE = CONFIG_DIR.resolve("config.txt");
+    private static final int CURRENT_CONFIG_VERSION = 2;
     private static final int DEFAULT_MAX_SNOW_HEIGHT = 16;
     private static final int DEFAULT_CHUNK_RADIUS = 8;
     private static final int DEFAULT_ACCUMULATION_SPEED = 20;
@@ -23,6 +24,7 @@ public final class SnowAccumulationConfig {
     private static int blocksPerChunk = DEFAULT_BLOCKS_PER_CHUNK;
     private static int chunksPerTick = DEFAULT_CHUNKS_PER_TICK;
     private static boolean debug = false;
+    private static int configVersion = 0;
     private static FileTime lastModifiedTime;
 
     private SnowAccumulationConfig() {
@@ -47,12 +49,22 @@ public final class SnowAccumulationConfig {
             blocksPerChunk = DEFAULT_BLOCKS_PER_CHUNK;
             chunksPerTick = DEFAULT_CHUNKS_PER_TICK;
             debug = false;
+            configVersion = 0;
 
             try (BufferedReader reader = Files.newBufferedReader(CONFIG_FILE)) {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     applyLine(line.trim());
                 }
+            }
+
+            if (configVersion < CURRENT_CONFIG_VERSION
+                    && accumulationSpeed == 20 && blocksPerChunk == 1 && chunksPerTick == 1) {
+                writeDefaultConfig(maxSnowHeight, chunkRadius, debug);
+                lastModifiedTime = Files.getLastModifiedTime(CONFIG_FILE);
+                System.out.println("[Snow Accumulation] Migrated legacy default rate config (20/1/1 -> "
+                        + DEFAULT_ACCUMULATION_SPEED + "/" + DEFAULT_BLOCKS_PER_CHUNK + "/"
+                        + DEFAULT_CHUNKS_PER_TICK + ").");
             }
 
             System.out.println("[Snow Accumulation] Config reloaded from " + CONFIG_FILE + ".");
@@ -101,6 +113,10 @@ public final class SnowAccumulationConfig {
     }
 
     private static void writeDefaultConfig() throws IOException {
+        writeDefaultConfig(DEFAULT_MAX_SNOW_HEIGHT, DEFAULT_CHUNK_RADIUS, false);
+    }
+
+    private static void writeDefaultConfig(int maxHeight, int radius, boolean debugFlag) throws IOException {
         try (BufferedWriter writer = Files.newBufferedWriter(CONFIG_FILE)) {
             writer.write("# Snow Accumulation configuration\n");
             writer.write("# Uses Minecraft's own snow ticking; this mod only raises the layer cap.\n");
@@ -108,17 +124,18 @@ public final class SnowAccumulationConfig {
             writer.write("# on older versions, existing vanilla snow layers grow up to maxSnowHeight.\n");
             writer.write("# Values reload automatically while the server is running.\n");
             writer.write("# maxSnowHeight counts snow layers; 8 layers equals one full block.\n");
-            writer.write("maxSnowHeight=16\n");
+            writer.write("configVersion=" + CURRENT_CONFIG_VERSION + "\n");
+            writer.write("maxSnowHeight=" + maxHeight + "\n");
             writer.write("# Radius in chunks around a random overworld player.\n");
-            writer.write("chunkRadius=8\n");
+            writer.write("chunkRadius=" + radius + "\n");
             writer.write("# Server ticks between accumulation passes. Lower is faster.\n");
-            writer.write("accumulationSpeed=20\n");
+            writer.write("accumulationSpeed=" + DEFAULT_ACCUMULATION_SPEED + "\n");
             writer.write("# Random columns sampled inside each chosen chunk per pass.\n");
-            writer.write("blocksPerChunk=1\n");
+            writer.write("blocksPerChunk=" + DEFAULT_BLOCKS_PER_CHUNK + "\n");
             writer.write("# Random chunks processed around the chosen player per pass.\n");
-            writer.write("chunksPerTick=1\n");
+            writer.write("chunksPerTick=" + DEFAULT_CHUNKS_PER_TICK + "\n");
             writer.write("# Log every sampled column with its heightmap/temperature values.\n");
-            writer.write("debug=false\n");
+            writer.write("debug=" + debugFlag + "\n");
         }
     }
 
@@ -130,6 +147,11 @@ public final class SnowAccumulationConfig {
         String[] parts = line.split("=", 2);
         String key = parts[0].trim();
         String value = parts[1].trim();
+
+        if ("configVersion".equals(key)) {
+            configVersion = parseIntOrZero(value);
+            return;
+        }
 
         if ("debug".equals(key)) {
             debug = Boolean.parseBoolean(value);
@@ -151,6 +173,14 @@ public final class SnowAccumulationConfig {
             }
         } catch (NumberFormatException exception) {
             System.err.println("[Snow Accumulation] Ignoring invalid config line: " + line);
+        }
+    }
+
+    private static int parseIntOrZero(String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException exception) {
+            return 0;
         }
     }
 
