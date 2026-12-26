@@ -14,9 +14,9 @@ public final class SnowAccumulationConfig {
     private static final Path CONFIG_FILE = CONFIG_DIR.resolve("config.txt");
     private static final int DEFAULT_MAX_SNOW_HEIGHT = 16;
     private static final int DEFAULT_CHUNK_RADIUS = 8;
-    private static final int DEFAULT_ACCUMULATION_SPEED = 20;
-    private static final int DEFAULT_BLOCKS_PER_CHUNK = 1;
-    private static final int DEFAULT_CHUNKS_PER_TICK = 1;
+    private static final int DEFAULT_ACCUMULATION_SPEED = 4;
+    private static final int DEFAULT_BLOCKS_PER_CHUNK = 8;
+    private static final int DEFAULT_CHUNKS_PER_TICK = 4;
 
     private static int maxSnowHeight = DEFAULT_MAX_SNOW_HEIGHT;
     private static int chunkRadius = DEFAULT_CHUNK_RADIUS;
