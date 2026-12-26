@@ -10,7 +10,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '7.0.42'
 }
 
-version = '4.1.0'
+version = '4.1.1'
 group = 'com.itamio.snowaccumulation'
 
 // Mojang ships Java 21 to end users in 1.20.5+, so your mod should target Java 21.

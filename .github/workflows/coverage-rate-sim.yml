@@ -50,7 +50,7 @@ jobs:
           generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:snowy_plains"}
           PROPS
           mkdir -p mods config/snowaccumulation
-          cp ../${{ matrix.variant }}/build/libs/snowaccumulation-4.1.0.jar mods/
+          cp ../${{ matrix.variant }}/build/libs/snowaccumulation-4.1.1.jar mods/
           cat > config/snowaccumulation/config.txt <<CFG
           maxSnowHeight=$MAX_HEIGHT
           chunkRadius=8
