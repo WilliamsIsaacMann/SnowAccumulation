@@ -23,6 +23,8 @@ public final class SnowAccumulationConfig {
     private static int accumulationSpeed = DEFAULT_ACCUMULATION_SPEED;
     private static int blocksPerChunk = DEFAULT_BLOCKS_PER_CHUNK;
     private static int chunksPerTick = DEFAULT_CHUNKS_PER_TICK;
+    private static boolean debug = false;
+    private static int configVersion = 0;
     private static FileTime lastModifiedTime;
 
     private SnowAccumulationConfig() {
@@ -46,6 +48,8 @@ public final class SnowAccumulationConfig {
             accumulationSpeed = DEFAULT_ACCUMULATION_SPEED;
             blocksPerChunk = DEFAULT_BLOCKS_PER_CHUNK;
             chunksPerTick = DEFAULT_CHUNKS_PER_TICK;
+            debug = false;
+            configVersion = 0;
 
             try (BufferedReader reader = Files.newBufferedReader(CONFIG_FILE)) {
                 String line;
@@ -102,6 +106,10 @@ public final class SnowAccumulationConfig {
 
     public static synchronized int getChunksPerTick() {
         return chunksPerTick;
+    }
+
+    public static synchronized boolean isDebug() {
+        return debug;
     }
 
     private static void writeDefaultConfig() throws IOException {
