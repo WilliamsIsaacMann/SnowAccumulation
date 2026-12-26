@@ -18,6 +18,7 @@ public final class SnowAccumulationHandler {
 
     private static int accumulationTickCounter = 0;
     private static int configCheckCounter = 0;
+    private static boolean startupLogged = false;
 
     // In-game probe (GitHub Actions): -Dsnowaccumulation.testTicks=6000
     private static final int TEST_TICKS = Integer.getInteger("snowaccumulation.testTicks", 0);
@@ -33,6 +34,12 @@ public final class SnowAccumulationHandler {
         ServerWorld world = server.getOverworld();
         if (world == null) {
             return;
+        }
+
+        if (!startupLogged) {
+            startupLogged = true;
+            System.out.println("[Snow Accumulation] vanilla snow ticking enabled: growth cap maxSnowHeight="
+                    + SnowAccumulationConfig.getMaxSnowHeight() + " (no snow gamerule before 1.19.3)");
         }
 
         if (TEST_TICKS > 0 && !testFinished) {
@@ -99,22 +106,6 @@ public final class SnowAccumulationHandler {
             }
             return;
         }
-
-        BlockPos placementPos = surfacePos.up();
-        if (!shouldAccumulateAt(world, placementPos)) {
-            return;
-        }
-        if (!world.getBlockState(placementPos).isAir()) {
-            return;
-        }
-        if (!Blocks.SNOW.getDefaultState().canPlaceAt(world, placementPos)) {
-            return;
-        }
-        if (SnowAccumulationConfig.getMaxSnowHeight() < 1) {
-            return;
-        }
-
-        world.setBlockState(placementPos, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, 1), 3);
     }
 
     private static boolean shouldAccumulateAt(ServerWorld world, BlockPos pos) {

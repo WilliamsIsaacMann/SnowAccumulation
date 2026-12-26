@@ -1,8 +1,6 @@
 package com.itamio.snowaccumulation.fabric;
 
-import java.lang.reflect.Method;
 import java.util.List;
-import java.util.Random;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -10,14 +8,21 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+/**
+ * Snow Accumulation 4.1.0+: Minecraft's own snow ticking places and grows snow
+ * naturally during snowfall. This mod only raises the vanilla layer cap from
+ * config/snowaccumulation/config.txt (maxSnowHeight) via the vanilla
+ * max_snow_accumulation_height gamerule (clamped to the vanilla maximum of 8).
+ */
 public final class SnowAccumulationHandler {
-    private static final Random RANDOM = new Random();
     private static final int CONFIG_CHECK_INTERVAL = 200;
+    private static final int VANILLA_MAX_LAYERS = 8;
 
-    private static int accumulationTickCounter = 0;
     private static int configCheckCounter = 0;
+    private static int appliedCap = -1;
 
     // In-game probe (GitHub Actions): -Dsnowaccumulation.testTicks=6000
     private static final int TEST_TICKS = Integer.getInteger("snowaccumulation.testTicks", 0);
@@ -25,10 +30,7 @@ public final class SnowAccumulationHandler {
     private static boolean testFinished = false;
     private static int testElapsed = 0;
     private static int testBaseline = -1;
-    private static int testLast = -1;
     private static int originLogs = 0;
-    private static int accumulationPasses = 0;
-    private static int placedCount = 0;
 
     private SnowAccumulationHandler() {
     }
@@ -44,174 +46,27 @@ public final class SnowAccumulationHandler {
             return;
         }
 
-        if (TEST_TICKS > 0 && !testFinished) {
-            runTestProbe(world);
-        }
-
         configCheckCounter++;
-        if (configCheckCounter >= CONFIG_CHECK_INTERVAL) {
+        if (configCheckCounter >= CONFIG_CHECK_INTERVAL || appliedCap < 0) {
             configCheckCounter = 0;
             SnowAccumulationConfig.reloadIfChanged();
+            syncVanillaSnowCap(world, server);
         }
 
-        accumulationTickCounter++;
-        if (accumulationTickCounter < SnowAccumulationConfig.getAccumulationSpeed()) {
-            return;
-        }
-        accumulationTickCounter = 0;
-
-        if (!world.isRaining()) {
-            return;
-        }
-
-        List<ServerPlayer> players = world.players();
-        if (players.isEmpty()) {
-            return;
-        }
-
-        accumulationPasses++;
-        if (accumulationPasses % 200 == 0) {
-            System.out.println("[Snow Accumulation][test] passes=" + accumulationPasses + " placed=" + placedCount
-                    + " raining=" + world.isRaining() + " players=" + players.size());
-        }
-
-        ServerPlayer player = players.get(RANDOM.nextInt(players.size()));
-        BlockPos playerPos = player.blockPosition();
-        int playerChunkX = playerPos.getX() >> 4;
-        int playerChunkZ = playerPos.getZ() >> 4;
-        int chunkRadius = SnowAccumulationConfig.getChunkRadius();
-        int chunksPerTick = SnowAccumulationConfig.getChunksPerTick();
-
-        for (int chunkIndex = 0; chunkIndex < chunksPerTick; chunkIndex++) {
-            int chunkX = playerChunkX + RANDOM.nextInt(chunkRadius * 2 + 1) - chunkRadius;
-            int chunkZ = playerChunkZ + RANDOM.nextInt(chunkRadius * 2 + 1) - chunkRadius;
-            if (!world.hasChunk(chunkX, chunkZ)) {
-                continue;
-            }
-
-            for (int blockIndex = 0; blockIndex < SnowAccumulationConfig.getBlocksPerChunk(); blockIndex++) {
-                int x = (chunkX << 4) + RANDOM.nextInt(16);
-                int z = (chunkZ << 4) + RANDOM.nextInt(16);
-                processColumn(world, x, z);
-            }
+        if (TEST_TICKS > 0 && !testFinished) {
+            runTestProbe(world, server);
         }
     }
 
-    private static void processColumn(ServerLevel world, int x, int z) {
-        // WORLD_SURFACE includes snow layers, leaves and everything non-air: the top
-        // non-air block is what we must examine. MOTION_BLOCKING missed existing snow
-        // layers in places, which made the mod never grow snow that was already there.
-        int topY = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-        if (topY <= world.getMinY()) {
+    private static void syncVanillaSnowCap(ServerLevel world, MinecraftServer server) {
+        int cap = Math.max(1, Math.min(SnowAccumulationConfig.getMaxSnowHeight(), VANILLA_MAX_LAYERS));
+        if (cap == appliedCap) {
             return;
         }
-
-        BlockPos surfacePos = new BlockPos(x, topY - 1, z);
-        BlockState surfaceState = world.getBlockState(surfacePos);
-
-        if (SnowAccumulationConfig.isDebug()) {
-            debugColumn(world, x, z, topY, surfacePos, surfaceState);
-        }
-
-        if (isSnow(surfaceState)) {
-            BlockPos topSnowPos = findTopSnowBlock(world, surfacePos);
-            BlockPos precipitationPos = topSnowPos.above();
-            if (shouldAccumulateAt(world, precipitationPos)) {
-                growSnowColumn(world, topSnowPos);
-            }
-            return;
-        }
-
-        BlockPos placementPos = surfacePos.above();
-        if (!shouldAccumulateAt(world, placementPos)) {
-            return;
-        }
-        if (!world.getBlockState(placementPos).isAir()) {
-            return;
-        }
-        if (!Blocks.SNOW.defaultBlockState().canSurvive(world, placementPos)) {
-            return;
-        }
-        if (SnowAccumulationConfig.getMaxSnowHeight() < 1) {
-            return;
-        }
-
-        world.setBlockAndUpdate(placementPos, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 1));
-        placedCount++;
-    }
-
-    private static void debugColumn(ServerLevel world, int x, int z, int topY, BlockPos surfacePos, BlockState surfaceState) {
-        float temperature = getBiomeTemperature(world, surfacePos);
-        System.out.println("[Snow Accumulation][debug] column x=" + x + " z=" + z
-                + " worldSurfaceY=" + topY
-                + " motionBlockingY=" + world.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)
-                + " surface=" + surfaceState
-                + " above=" + world.getBlockState(surfacePos.above())
-                + " raining=" + world.isRaining()
-                + " canSeeSky=" + world.canSeeSky(surfacePos.above())
-                + " temperature=" + temperature
-                + " biome=" + world.getBiome(surfacePos));
-    }
-
-    private static boolean shouldAccumulateAt(ServerLevel world, BlockPos pos) {
-        if (!world.isRaining()) {
-            return false;
-        }
-        if (!world.canSeeSky(pos)) {
-            return false;
-        }
-        return coldEnoughToSnow(world, pos);
-    }
-
-    private static void growSnowColumn(ServerLevel world, BlockPos topSnowPos) {
-        int currentTotalLayers = countSnowLayers(world, topSnowPos);
-        if (currentTotalLayers >= SnowAccumulationConfig.getMaxSnowHeight()) {
-            return;
-        }
-
-        BlockState topState = world.getBlockState(topSnowPos);
-        int layers = topState.getValue(SnowLayerBlock.LAYERS);
-        if (layers < 8) {
-            world.setBlockAndUpdate(topSnowPos, topState.setValue(SnowLayerBlock.LAYERS, layers + 1));
-            placedCount++;
-            return;
-        }
-
-        BlockPos newSnowPos = topSnowPos.above();
-        if (!world.getBlockState(newSnowPos).isAir()) {
-            return;
-        }
-        if (!Blocks.SNOW.defaultBlockState().canSurvive(world, newSnowPos)) {
-            return;
-        }
-
-        world.setBlockAndUpdate(newSnowPos, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 1));
-    }
-
-    private static BlockPos findTopSnowBlock(ServerLevel world, BlockPos startPos) {
-        BlockPos current = startPos;
-        while (isSnow(world.getBlockState(current.above()))) {
-            current = current.above();
-        }
-        return current;
-    }
-
-    private static int countSnowLayers(ServerLevel world, BlockPos topSnowPos) {
-        int totalLayers = 0;
-        BlockPos current = topSnowPos;
-        while (current.getY() > world.getMinY()) {
-            BlockState state = world.getBlockState(current);
-            if (!isSnow(state)) {
-                break;
-            }
-            totalLayers += state.getValue(SnowLayerBlock.LAYERS);
-            current = current.below();
-        }
-        return totalLayers;
-    }
-
-    private static boolean isSnow(BlockState state) {
-        return state.is(Blocks.SNOW);
+        appliedCap = cap;
+        world.getGameRules().set(GameRules.MAX_SNOW_ACCUMULATION_HEIGHT, cap, server);
+        System.out.println("[Snow Accumulation] vanilla snow ticking enabled: snowAccumulationHeight=" + cap
+                + " (config maxSnowHeight=" + SnowAccumulationConfig.getMaxSnowHeight() + ")");
     }
 
     private static float getBiomeTemperature(ServerLevel world, BlockPos pos) {
@@ -227,12 +82,16 @@ public final class SnowAccumulationHandler {
         return world.getBiome(pos).value().coldEnoughToSnow(pos, world.getSeaLevel());
     }
 
+    private static boolean isSnow(BlockState state) {
+        return state.is(Blocks.SNOW);
+    }
+
     // ------------------------------------------------------------------
     // In-game probe for GitHub Actions. It never places snow itself: it
     // only teleports the player, forces rain, and COUNTS snow layers, so
-    // a PASS means the normal accumulation path really produced snow.
+    // a PASS means vanilla's natural snowfall really produced the snow.
     // ------------------------------------------------------------------
-    private static void runTestProbe(ServerLevel world) {
+    private static void runTestProbe(ServerLevel world, MinecraftServer server) {
         List<ServerPlayer> players = world.players();
         if (players.isEmpty()) {
             return;
@@ -247,32 +106,39 @@ public final class SnowAccumulationHandler {
             }
             player.teleportTo(snowyPos.getX() + 0.5D, snowyPos.getY() + 1.0D, snowyPos.getZ() + 0.5D);
             world.setWeatherParameters(0, TEST_TICKS + 4000, true, false);
+            // Raise randomTickSpeed for the test server only: since 1.20.2 vanilla
+            // paces natural snow accumulation with this gamerule.
+            world.getGameRules().set(GameRules.RANDOM_TICK_SPEED, 100, server);
             if (!world.isRaining()) {
                 // rainLevel lerps toward 1 over a few ticks - retry on the next tick
                 return;
             }
             testBaseline = countSnowInArea(world, snowyPos, 3);
-            testLast = testBaseline;
             testElapsed = 0;
             testSetupDone = true;
             System.out.println("[Snow Accumulation][test] started at " + snowyPos + " biome=" + world.getBiome(snowyPos)
                     + " temperature=" + getBiomeTemperature(world, snowyPos)
+                    + " snowAccumulationHeight=" + appliedCap
                     + " baseline=" + testBaseline);
             return;
         }
 
         testElapsed++;
         if (testElapsed % 600 == 0) {
-            testLast = countSnowInArea(world, player.blockPosition(), 3);
-            System.out.println("[Snow Accumulation][test] tick=" + testElapsed + " layers=" + testLast);
+            System.out.println("[Snow Accumulation][test] tick=" + testElapsed
+                    + " layers=" + countSnowInArea(world, player.blockPosition(), 3)
+                    + " maxColumnLayers=" + maxColumnLayers(world, player.blockPosition(), 3));
         }
 
         if (testElapsed >= TEST_TICKS) {
             int finalCount = countSnowInArea(world, player.blockPosition(), 3);
-            boolean pass = finalCount > testBaseline;
+            int maxColumn = maxColumnLayers(world, player.blockPosition(), 3);
+            boolean pass = finalCount > testBaseline && maxColumn > 3;
             System.out.println("SNOW_ACCUMULATION_TEST_RESULT: " + (pass ? "PASS" : "FAIL")
                     + " baseline=" + testBaseline
                     + " final=" + finalCount
+                    + " maxColumnLayers=" + maxColumn
+                    + " snowAccumulationHeight=" + appliedCap
                     + " ticks=" + testElapsed
                     + " rain=" + world.isRaining()
                     + " biome=" + world.getBiome(player.blockPosition()));
@@ -335,5 +201,37 @@ public final class SnowAccumulationHandler {
             }
         }
         return total;
+    }
+
+    private static int maxColumnLayers(ServerLevel world, BlockPos center, int chunkRadius) {
+        int centerChunkX = center.getX() >> 4;
+        int centerChunkZ = center.getZ() >> 4;
+        int best = 0;
+        int minY = Math.max(world.getMinY(), center.getY() - 40);
+        int maxY = Math.min(world.getMaxY() + 1, center.getY() + 40);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
+            for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
+                if (!world.hasChunk(chunkX, chunkZ)) {
+                    continue;
+                }
+                for (int x = (chunkX << 4); x < (chunkX << 4) + 16; x++) {
+                    for (int z = (chunkZ << 4); z < (chunkZ << 4) + 16; z++) {
+                        int column = 0;
+                        for (int y = minY; y < maxY; y++) {
+                            BlockState state = world.getBlockState(cursor.set(x, y, z));
+                            if (isSnow(state)) {
+                                column += state.getValue(SnowLayerBlock.LAYERS);
+                            } else if (column > 0) {
+                                best = Math.max(best, column);
+                                column = 0;
+                            }
+                        }
+                        best = Math.max(best, column);
+                    }
+                }
+            }
+        }
+        return best;
     }
 }

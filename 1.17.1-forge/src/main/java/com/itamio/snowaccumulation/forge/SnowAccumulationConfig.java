@@ -97,6 +97,9 @@ public final class SnowAccumulationConfig {
     private static void writeDefaultConfig() throws IOException {
         try (BufferedWriter writer = Files.newBufferedWriter(CONFIG_FILE)) {
             writer.write("# Snow Accumulation configuration\n");
+            writer.write("# Uses Minecraft's own snow ticking; this mod only raises the layer cap.\n");
+            writer.write("# maxSnowHeight: effective 1-8 via vanilla snowAccumulationHeight on 1.19.3+;\n");
+            writer.write("# on older versions, existing vanilla snow layers grow up to maxSnowHeight.\n");
             writer.write("# Values reload automatically while the server is running.\n");
             writer.write("# maxSnowHeight counts snow layers; 8 layers equals one full block.\n");
             writer.write("maxSnowHeight=16\n");
