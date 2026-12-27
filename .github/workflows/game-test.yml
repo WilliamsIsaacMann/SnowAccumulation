@@ -19,7 +19,7 @@ jobs:
           - { variant: 1.19.2-forge, mc: '1.19.2', forge: '1.19.2-43.3.13', java: '17', launch: 'args', world: 'flat' }
           - { variant: 1.20.1-forge, mc: '1.20.1', forge: '1.20.1-47.4.0', java: '17', launch: 'args', world: 'flat' }
           - { variant: 1.21.1-forge, mc: '1.21.1', forge: '1.21.1-52.1.10', java: '21', launch: 'args', world: 'flat' }
-          - { variant: 1.21.4-forge, mc: '1.21.4', forge: '1.21.4-54.1.32', java: '21', launch: 'args', world: 'flat' }
+          - { variant: 1.21.4-forge, mc: '1.21.4', forge: '1.21.4-54.1.22', java: '21', launch: 'args', world: 'flat' }
           - { variant: 1.21.8-forge, mc: '1.21.8', forge: '1.21.8-58.1.26', java: '21', launch: 'args', world: 'flat' }
           - { variant: 1.21.11-forge, mc: '1.21.11', forge: '1.21.11-61.2.6', java: '21', launch: 'args', world: 'flat' }
     name: game-test (${{ matrix.variant }})

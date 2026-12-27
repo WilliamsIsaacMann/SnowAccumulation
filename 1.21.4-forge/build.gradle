@@ -54,7 +54,7 @@ repositories {
 }
 
 dependencies {
-    implementation minecraft.dependency('net.minecraftforge:forge:1.21.4-54.1.32')
+    implementation minecraft.dependency('net.minecraftforge:forge:1.21.4-54.1.22')
 }
 
 tasks.withType(JavaCompile).configureEach {
