@@ -11,12 +11,12 @@ import java.nio.file.attribute.FileTime;
 public final class SnowAccumulationConfig {
     private static final Path CONFIG_DIR = Paths.get("config", "snowaccumulation");
     private static final Path CONFIG_FILE = CONFIG_DIR.resolve("config.txt");
-    private static final int CURRENT_CONFIG_VERSION = 2;
+    private static final int CURRENT_CONFIG_VERSION = 3;
     private static final int DEFAULT_MAX_SNOW_HEIGHT = 16;
-    private static final int DEFAULT_CHUNK_RADIUS = 8;
-    private static final int DEFAULT_ACCUMULATION_SPEED = 4;
-    private static final int DEFAULT_BLOCKS_PER_CHUNK = 8;
-    private static final int DEFAULT_CHUNKS_PER_TICK = 4;
+    private static final int DEFAULT_CHUNK_RADIUS = 10;
+    private static final int DEFAULT_ACCUMULATION_SPEED = 1;
+    private static final int DEFAULT_BLOCKS_PER_CHUNK = 1;
+    private static final int DEFAULT_CHUNKS_PER_TICK = 28;
 
     private static int maxSnowHeight = DEFAULT_MAX_SNOW_HEIGHT;
     private static int chunkRadius = DEFAULT_CHUNK_RADIUS;
@@ -58,13 +58,15 @@ public final class SnowAccumulationConfig {
                 }
             }
 
-            if (configVersion < CURRENT_CONFIG_VERSION
-                    && accumulationSpeed == 20 && blocksPerChunk == 1 && chunksPerTick == 1) {
-                writeDefaultConfig(maxSnowHeight, chunkRadius, debug);
+            boolean oldInertDefaults = accumulationSpeed == 20 && blocksPerChunk == 1 && chunksPerTick == 1;
+            boolean oldTunedDefaults = accumulationSpeed == 4 && blocksPerChunk == 8 && chunksPerTick == 4;
+            if (configVersion < CURRENT_CONFIG_VERSION && (oldInertDefaults || oldTunedDefaults)) {
+                writeDefaultConfig(maxSnowHeight, DEFAULT_CHUNK_RADIUS, debug);
                 lastModifiedTime = Files.getLastModifiedTime(CONFIG_FILE);
-                System.out.println("[Snow Accumulation] Migrated legacy default rate config (20/1/1 -> "
+                System.out.println("[Snow Accumulation] Migrated legacy default rate config ("
+                        + (oldInertDefaults ? "20/1/1" : "4/8/4") + " -> "
                         + DEFAULT_ACCUMULATION_SPEED + "/" + DEFAULT_BLOCKS_PER_CHUNK + "/"
-                        + DEFAULT_CHUNKS_PER_TICK + ").");
+                        + DEFAULT_CHUNKS_PER_TICK + ", chunkRadius=" + DEFAULT_CHUNK_RADIUS + ").");
             }
 
             System.out.println("[Snow Accumulation] Config reloaded from " + CONFIG_FILE + ".");

@@ -40,11 +40,12 @@ proving the mod adds no snow placement or rate beyond raising the layer cap.
 
 ## How the rate compares to other snow mods
 
-Primary-source comparison. Base = the vanilla `ServerLevel.tickChunk` →
-`tickPrecipitation` cadence (1/16 per ticked chunk per tick on 1.20.1;
-`randomTickSpeed/48` on 1.21.11, i.e. also 1/16 at the default `3`) verified
-by decompiling the vanilla jars (javap of 1.20.1 `aif.class` and 1.21.11
-`axf.class`) and in-game CI runs `51933795604`, `51937872939`, `51949933906`:
+Primary-source comparison (sources read 2026-12-26). Base = the vanilla
+`ServerLevel.tickChunk` → `tickPrecipitation` cadence (1/16 per ticked chunk
+per tick on 1.20.1; `randomTickSpeed/48` on 1.21.11, i.e. also 1/16 at the
+default `3`) verified by disassembling the vanilla server jars (javap of 1.20.1
+`aif.class` and 1.21.11 `axf.class`) and in-game CI runs `51933795604`,
+`51937872939`, `51949933906`, `51951175330`:
 
 | Mod | Precipitation cadence | Extra attempts | Max layers |
 |---|---|---|---|
@@ -56,11 +57,18 @@ by decompiling the vanilla jars (javap of 1.20.1 `aif.class` and 1.21.11
 So on 1.19.3+ our rate uses the same base precipitation cadence as Snow!
 Real Magic! and IMB11 Snow (within their 1–3× per-biome extra-attempt band),
 with cap 8 (above SRM's default 6, matching IMB11's snowy plains 8), and no
-custom extra placement. On pre-1.19.3 (no vanilla gamerule), our growth pass
-runs 8 column updates/tick spread across `chunkRadius=8` on top of vanilla's
-1-layer snowfall (~1.57 avg layers after 8000 ticks vs 2.27 on modern
-variants), so snow deepens properly at a comparable pace without reintroducing
-a custom bare-ground placement rule.
+custom extra placement.
+
+For pre-1.19.3, `Snownee/SnowRealMagic` branch `1.19.2-forge` mirrors vanilla
+`ServerLevel.tickChunk` in `WorldTickHandler.tick` (`weatherTickSlowness=16`,
+i.e. 1/16 per ticked chunk per tick), adding one layer per precipitation call
+up to `snowAccumulationMaxLayers=8`, gated by `accumulatesDuringSnowstorm=true`
+/ `accumulatesDuringSnowfall=false` (thunderstorms only by default). Our legacy
+variants keep vanilla's own 1-layer snowfall plus 8 growth attempts/tick spread
+over `chunkRadius=8` (~0.03 attempts/chunk/tick ≈ 0.45× vanilla precipitation
+cadence), calibrated to our own modern depth (~1.55 avg layers after 8000 ticks
+vs ~2.27 modern; max 6–13 vs 8) rather than tuned to any third-party legacy
+mod. Both exceed vanilla's 1-layer pre-1.19.3 cap without bare-ground placement.
 
 ## Configuration
 
