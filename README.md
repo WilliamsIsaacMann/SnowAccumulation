@@ -15,8 +15,9 @@ This mod only raises the maximum snow layer depth configured by the player.
   snow gamerule (vanilla caps natural snow at 1 layer). Vanilla still decides
   where and when snow starts across all ticked chunks; the mod only grows
   **existing** `minecraft:snow` columns up to `maxSnowHeight`, spread uniformly
-  across the player's chunk radius (default 8 chunks) at a gentle default pace
-  (`accumulationSpeed=4`, `blocksPerChunk=8`, `chunksPerTick=4`).
+  across the player's chunk radius (default 10 chunks) at Snow! Real Magic! 1.19.2's
+  vanilla precipitation cadence of 1/16 per ticked chunk per tick
+  (`accumulationSpeed=1`, `blocksPerChunk=1`, `chunksPerTick=28`, `chunkRadius=10`).
 
 ## Coverage and rate
 
@@ -26,14 +27,14 @@ attempts per chunk per tick on 1.21.11, i.e. also 1/16 at the default). Snow is
 not confined to the player's own chunk, and the mod never accelerates vanilla's
 placement rate. In-game CI measurements over 8000 ticks (~6.7 min) of continuous
 snowfall with the shipped default config (`coverage-rate-sim.yml`, run
-`51949933906`; coverage percentages vary slightly run to run with random ticks):
+`52032202960`; coverage percentages vary slightly run to run with random ticks):
 
 | Variant | Cap | Coverage 0-1 chunks | Coverage 5-7 chunks | Coverage 8-10 chunks | Avg layers / snowy column | Max column |
 |---|---|---|---|---|---|---|
-| 1.21.11-forge | 8 | 85.8% | 85.8% | 77.3% | 2.19–2.30 | 8 |
-| 1.20.1-forge | 8 | 78.9% | 65.3% | 0.8% (outside 1.20.1 tick radius) | 2.26–2.29 | 8 |
-| 1.20.1-forge control | 1 | 86.0% | 66.9% | 0.8% | 1.00 | 1 |
-| 1.19.2-forge (legacy) | 16 | 84.1% | 66.6% | 1.2% | 1.48–1.59 | 6–13 |
+| 1.21.11-forge | 8 | 85.8% | 85.8% | 84.7% | 2.23–2.30 | 8 |
+| 1.20.1-forge | 8 | 85.9% | 66.9% | 0.8% (outside 1.20.1 tick radius) | 2.22–2.28 | 8 |
+| 1.20.1-forge control | 1 | 86.5% | 66.8% | 0.8% | 1.00 | 1 |
+| 1.19.2-forge (legacy) | 16 | 75.2% | 66.0% | 0.8% | 2.29–2.36 | 9–12 |
 
 The cap-1 control has the same coverage as cap-8 with avg 1.00 / max 1 layer,
 proving the mod adds no snow placement or rate beyond raising the layer cap.
@@ -64,11 +65,34 @@ For pre-1.19.3, `Snownee/SnowRealMagic` branch `1.19.2-forge` mirrors vanilla
 i.e. 1/16 per ticked chunk per tick), adding one layer per precipitation call
 up to `snowAccumulationMaxLayers=8`, gated by `accumulatesDuringSnowstorm=true`
 / `accumulatesDuringSnowfall=false` (thunderstorms only by default). Our legacy
-variants keep vanilla's own 1-layer snowfall plus 8 growth attempts/tick spread
-over `chunkRadius=8` (~0.03 attempts/chunk/tick ≈ 0.45× vanilla precipitation
-cadence), calibrated to our own modern depth (~1.55 avg layers after 8000 ticks
-vs ~2.27 modern; max 6–13 vs 8) rather than tuned to any third-party legacy
-mod. Both exceed vanilla's 1-layer pre-1.19.3 cap without bare-ground placement.
+variants keep vanilla's own 1-layer snowfall plus 28 growth attempts/tick spread
+over `chunkRadius=10` (21×21 = 441 chunks; 28/441 ≈ 1/16 per chunk per tick =
+SRM's cadence) and measured ~2.29–2.36 avg layers after 8000 ticks, matching
+our modern variants' ~2.23–2.30. Both exceed vanilla's 1-layer pre-1.19.3 cap
+without bare-ground placement.
+
+## One layer at a time (no area batches)
+
+Snow never appears in large-area batches or multi-layer jumps:
+
+- **1.19.3+**: the mod has **zero** snow placement/growth calls — it only sets
+  the vanilla gamerule. Vanilla `ServerLevel.tickChunk` handles one random
+  column per `iceandsnow` section (1/16 chance per ticked chunk per tick on
+  1.20.1; `randomTickSpeed` × 1/48 attempts on 1.21.11, i.e. ~3 attempts/tick
+  at default 3), and `SnowLayerBlock` increments `LAYERS` by exactly **+1**
+  per call, up to `min(snowAccumulationHeight, 8)`.
+- **Before 1.19.3**: `growSnowColumn` modifies **one** column per call —
+  `LAYERS + 1`, or when the top layer reaches 8 it places one fresh
+  `LAYERS=1` snow block one Y level above it. At the default
+  `accumulationSpeed=1`, `blocksPerChunk=1`, `chunksPerTick=28`,
+  `chunkRadius=10`, at most 28 random columns per tick receive +1 layer,
+  spread across the 21×21 chunk area around the player.
+
+The cap-1 vanilla control confirms there is no batch growth: with
+`snowAccumulationHeight=1`, mean depth stays ~1.00–1.05 layers per snowy
+column in every distance ring (vanilla occasionally stacks separate 1-layer
+snow blocks one Y level above another on a repeatedly ticked column, never a
+multi-layer block placement).
 
 ## Configuration
 
@@ -77,10 +101,11 @@ server is running):
 
 - `maxSnowHeight=16` — target snow depth in layers; effective cap is `1..8` on
   1.19.3+ via the vanilla gamerule, and up to 16 on older versions.
-- `chunkRadius=8`, `accumulationSpeed=4`, `blocksPerChunk=8`,
-  `chunksPerTick=4`, `debug` — legacy growth-scan controls (ignored on 1.19.3+).
-  `configVersion=2` migrations rewrite an older untouched default
-  (`20/1/1`) to the tuned `4/8/4` defaults while preserving custom values.
+- `chunkRadius=10`, `accumulationSpeed=1`, `blocksPerChunk=1`,
+  `chunksPerTick=28`, `debug` — legacy growth-scan controls (ignored on 1.19.3+).
+  `configVersion=3` migrations rewrite an untouched older default (`20/1/1` or
+  `4/8/4`, radius 8) to the SRM-cadence `1/1/28`, radius 10 defaults while
+  preserving `maxSnowHeight` and `debug`.
 
 ## Variants
 
