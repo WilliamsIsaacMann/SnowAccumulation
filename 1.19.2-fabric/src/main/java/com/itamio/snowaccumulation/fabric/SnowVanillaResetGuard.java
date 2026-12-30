@@ -9,6 +9,7 @@ import net.minecraft.world.World;
 /** Keeps vanilla's pre-1.19.3 ice-and-snow tick from wiping accumulated snow layers. */
 public final class SnowVanillaResetGuard {
     private static boolean logged = false;
+    private static int skippedResets = 0;
 
     private SnowVanillaResetGuard() {
     }
