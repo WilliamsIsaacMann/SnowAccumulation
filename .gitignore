@@ -3,3 +3,5 @@ build/
 run/
 server/
 bot/node_modules/
+
+SnowAccumulation-jars-*/
