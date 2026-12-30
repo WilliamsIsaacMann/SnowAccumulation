@@ -15,7 +15,26 @@ public final class SnowVanillaResetGuard {
     private SnowVanillaResetGuard() {
     }
 
+    private static final long[] calls = new long[2];
+    private static final long[] snowCurrent = new long[2];
+    private static final long[] deepCurrent = new long[2];
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println(
+                "[Snow Accumulation][trace-summary] ordinal0 calls=" + calls[0]
+                + " snowCurrent=" + snowCurrent[0] + " deepCurrent=" + deepCurrent[0]
+                + " skipped=" + skippedResets
+                + " | ordinal1 calls=" + calls[1]
+                + " snowCurrent=" + snowCurrent[1] + " deepCurrent=" + deepCurrent[1])));
+    }
+
     public static void trace(int ordinal, BlockPos pos, BlockState newState, BlockState current) {
+        if (ordinal < 2) {
+            calls[ordinal]++;
+            if (current.is(Blocks.SNOW)) {
+                snowCurrent[ordinal]++;
+                if (current.getValue(SnowLayerBlock.LAYERS) > 1) deepCurrent[ordinal]++;
+            }
+        }
         if (!traced[ordinal]) {
             traced[ordinal] = true;
             System.out.println("[Snow Accumulation][trace] ordinal=" + ordinal + " pos=" + pos
