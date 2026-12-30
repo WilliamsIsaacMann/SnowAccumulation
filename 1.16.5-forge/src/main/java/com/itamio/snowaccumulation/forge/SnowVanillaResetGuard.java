@@ -1,10 +1,10 @@
 package com.itamio.snowaccumulation.forge;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SnowLayerBlock;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.SnowBlock;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 
 /** Keeps vanilla's pre-1.19.3 ice-and-snow tick from wiping accumulated snow layers. */
 public final class SnowVanillaResetGuard {
@@ -13,11 +13,11 @@ public final class SnowVanillaResetGuard {
     private SnowVanillaResetGuard() {
     }
 
-    public static boolean shouldReplace(Level world, BlockPos pos, BlockState newState) {
-        if (newState.is(Blocks.SNOW)
-                && newState.getValue(SnowLayerBlock.LAYERS) == 1) {
+    public static boolean shouldReplace(World world, BlockPos pos, BlockState newState) {
+        if (newState.getBlock() == Blocks.SNOW
+                && newState.get(SnowBlock.LAYERS) == 1) {
             BlockState current = world.getBlockState(pos);
-            if (current.is(Blocks.SNOW) && current.getValue(SnowLayerBlock.LAYERS) > 1) {
+            if (current.getBlock() == Blocks.SNOW && current.get(SnowBlock.LAYERS) > 1) {
                 if (!logged) {
                     logged = true;
                     System.out.println("[Snow Accumulation] vanilla snow reset guard active"

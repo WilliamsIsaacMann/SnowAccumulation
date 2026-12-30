@@ -70,7 +70,7 @@ public final class SnowAccumulationHandler {
             return;
         }
 
-        List<ServerPlayerEntity> players = world.players();
+        List<ServerPlayerEntity> players = world.getPlayers();
         if (players.isEmpty()) {
             return;
         }
@@ -78,12 +78,12 @@ public final class SnowAccumulationHandler {
         int chunkRadius = SnowAccumulationConfig.getChunkRadius();
         for (int attempt = 0; attempt < attempts; attempt++) {
             ServerPlayerEntity player = players.get(RANDOM.nextInt(players.size()));
-            BlockPos playerPos = player.blockPosition();
+            BlockPos playerPos = player.getBlockPos();
             int playerChunkX = playerPos.getX() >> 4;
             int playerChunkZ = playerPos.getZ() >> 4;
             int chunkX = playerChunkX + RANDOM.nextInt(chunkRadius * 2 + 1) - chunkRadius;
             int chunkZ = playerChunkZ + RANDOM.nextInt(chunkRadius * 2 + 1) - chunkRadius;
-            if (!world.hasChunk(chunkX, chunkZ)) {
+            if (!world.isChunkLoaded(chunkX, chunkZ)) {
                 continue;
             }
             int x = (chunkX << 4) + RANDOM.nextInt(16);
@@ -131,15 +131,11 @@ public final class SnowAccumulationHandler {
         int layers = topState.get(SnowBlock.LAYERS);
         if (layers < 8) {
             world.setBlockState(topSnowPos, topState.with(SnowBlock.LAYERS, layers + 1), 3);
-
             return;
         }
 
-        // Vanilla before 1.19.3 unconditionally resets the top snow block to
-        // LAYERS=1 in its 1/16 ice-and-snow tick. Locking a completed 8-layer
-        // snow block in as a solid SNOW_BLOCK and putting a fresh 1-layer snow
-        // cap above it means vanilla's reset only touches the fresh cap (a
-        // no-op), so accumulated snow is never wiped and slow configs work.
+        // Vanilla before 1.19.3 resets the top snow block to LAYERS=1 in its
+        // 1/16 ice-and-snow tick; our mixin skips that reset on deeper columns.
         BlockPos newSnowPos = topSnowPos.up();
         if (!world.getBlockState(newSnowPos).isAir()) {
             return;
@@ -150,7 +146,6 @@ public final class SnowAccumulationHandler {
 
         world.setBlockState(topSnowPos, Blocks.SNOW_BLOCK.getDefaultState(), 3);
         world.setBlockState(newSnowPos, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, 1), 3);
-
     }
 
     private static BlockPos findTopSnowBlock(ServerWorld world, BlockPos startPos) {
@@ -184,7 +179,7 @@ public final class SnowAccumulationHandler {
         if (isSnow(state)) {
             return state.get(SnowBlock.LAYERS);
         }
-        return state.is(Blocks.SNOW_BLOCK) ? 8 : 0;
+        return state.getBlock() == Blocks.SNOW_BLOCK ? 8 : 0;
     }
 
     private static float getBiomeTemperature(ServerWorld world, BlockPos pos) {
@@ -329,9 +324,8 @@ public final class SnowAccumulationHandler {
                     for (int z = (chunkZ << 4); z < (chunkZ << 4) + 16; z++) {
                         for (int y = minY; y < maxY; y++) {
                             BlockState state = world.getBlockState(cursor.set(x, y, z));
-                            int blockLayers = layerCount(state);
-                            if (blockLayers > 0) {
-                                total += blockLayers;
+                            if (isSnow(state)) {
+                                total += state.get(SnowBlock.LAYERS);
                             }
                         }
                     }

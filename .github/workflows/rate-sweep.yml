@@ -54,7 +54,7 @@ jobs:
           chunksPerTick=16
           debug=false
           CFG
-          printf -- '-Dsnowaccumulation.testTicks=3000\n-Dsnowaccumulation.coverageProbe=true\n' > user_jvm_args.txt
+          printf -- '-Dsnowaccumulation.testTicks=3000\n-Dsnowaccumulation.coverageProbe=true\n-Dmixin.debug=true\n' > user_jvm_args.txt
           mkfifo cmd.fifo
           exec 3<>cmd.fifo
           for attempt in 1 2 3; do
