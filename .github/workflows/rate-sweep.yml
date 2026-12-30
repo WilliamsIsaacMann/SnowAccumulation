@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        speed: ['1']
+        speed: ['1', '8', '16', '36', '56']
     name: rate-sweep speed=${{ matrix.speed }}
     steps:
       - uses: actions/checkout@v4
@@ -54,7 +54,7 @@ jobs:
           chunksPerTick=16
           debug=false
           CFG
-          printf -- '-Dsnowaccumulation.testTicks=3000\n-Dsnowaccumulation.coverageProbe=true\n-Dmixin.debug=true\n' > user_jvm_args.txt
+          printf -- '-Dsnowaccumulation.testTicks=3000\n-Dsnowaccumulation.coverageProbe=true\n' > user_jvm_args.txt
           mkfifo cmd.fifo
           exec 3<>cmd.fifo
           for attempt in 1 2 3; do
@@ -99,7 +99,6 @@ jobs:
           kill "$BOT_PID" 2>/dev/null || true
           kill "$(cat server/server.pid)" 2>/dev/null || true
           echo '=== rate-sweep result ==='
-          grep -q 'vanilla snow reset guard active' server/server.log || { echo 'FAIL: snow reset guard mixin did not apply'; exit 1; }
           grep -E 'SNOW_COVERAGE_BUCKET|SNOW_COVERAGE_SUMMARY|SNOW_ACCUMULATION_TEST_RESULT|Config reloaded|vanilla snow ticking enabled|\[test\] passes=' server/server.log | tail -20 || true
       - uses: actions/upload-artifact@v4
         if: always()
