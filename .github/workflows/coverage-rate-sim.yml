@@ -139,6 +139,20 @@ jobs:
           outer_ring = '8-10' if '1.21.11' in os.environ.get('MATRIX_VARIANT', '') else '5-7'
           inner, outer = b['0-1']['coverage'], b[outer_ring]['coverage']
           ratio = outer / inner if inner > 0 else 0
+          legacy_slow = '1.19.2' in os.environ.get('MATRIX_VARIANT', '')
+          if legacy_slow:
+              # 4.1.5 default = 1 single-column layer increment/second globally across
+              # all loaded chunks (20/1/1 = 0.05 attempts/tick), so after 8000 ticks
+              # the mean stays near vanilla's 1 layer/column with only sparse deeper columns.
+              ok = (outer > 1.0 and ratio >= 0.5
+                    and 1.0 <= b[outer_ring]['avg'] <= 1.10
+                    and max(b[r]['maxcol'] for r in rings) >= 2
+                    and b[outer_ring]['layers'] > 1000)
+              print('legacy slow-rate ring=%s ratio outer/inner=%.2f avg=%.2f maxcol=%d'
+                    % (outer_ring, ratio, b[outer_ring]['avg'], max(b[r]['maxcol'] for r in rings)),
+                    'PASS' if ok else 'FAIL',
+                    '(expect avg 1.00-1.10, sparse deeper columns at 1 layer/s default)')
+              sys.exit(0 if ok else 1)
           ok = (outer > 1.0 and ratio >= 0.5 and max(b[r]['maxcol'] for r in rings) > 3
                 and b[outer_ring]['avg'] > 1.5 and b[outer_ring]['layers'] > 1000)
           print('coverage ring=%s ratio outer/inner=%.2f avg=%.2f' % (outer_ring, ratio, b[outer_ring]['avg']),
