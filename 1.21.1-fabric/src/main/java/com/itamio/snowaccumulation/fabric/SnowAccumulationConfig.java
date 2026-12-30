@@ -69,7 +69,11 @@ public final class SnowAccumulationConfig {
                         + DEFAULT_CHUNKS_PER_TICK + ", chunkRadius=" + DEFAULT_CHUNK_RADIUS + ").");
             }
 
-            System.out.println("[Snow Accumulation] Config reloaded from " + CONFIG_FILE + ".");
+            System.out.println("[Snow Accumulation] Config reloaded from " + CONFIG_FILE
+                    + " effectiveRate=" + String.format("%.4f", getEffectiveAttemptsPerTick())
+                    + " capRampUnits/tick (speed=" + accumulationSpeed
+                    + ", blocksPerChunk=" + blocksPerChunk
+                    + ", chunksPerTick=" + chunksPerTick + ").");
         } catch (IOException exception) {
             System.err.println("[Snow Accumulation] Failed to load config: " + exception.getMessage());
         }
@@ -110,6 +114,11 @@ public final class SnowAccumulationConfig {
         return chunksPerTick;
     }
 
+    /** Rate at which the vanilla snow layer cap is unlocked on 1.19.3+. */
+    public static synchronized double getEffectiveAttemptsPerTick() {
+        return (double) blocksPerChunk * (double) chunksPerTick / (double) accumulationSpeed;
+    }
+
     public static synchronized boolean isDebug() {
         return debug;
     }
@@ -130,11 +139,11 @@ public final class SnowAccumulationConfig {
             writer.write("maxSnowHeight=" + maxHeight + "\n");
             writer.write("# Radius in chunks around a random overworld player.\n");
             writer.write("chunkRadius=" + radius + "\n");
-            writer.write("# Server ticks between accumulation passes. Lower is faster.\n");
+            writer.write("# Divisor of the gradual cap-unlock rate (higher = slower).\n");
             writer.write("accumulationSpeed=" + DEFAULT_ACCUMULATION_SPEED + "\n");
-            writer.write("# Random columns sampled inside each chosen chunk per pass.\n");
+            writer.write("# Rate multiplier for the gradual cap-unlock.\n");
             writer.write("blocksPerChunk=" + DEFAULT_BLOCKS_PER_CHUNK + "\n");
-            writer.write("# Random chunks processed around the chosen player per pass.\n");
+            writer.write("# Rate multiplier for the gradual cap-unlock.\n");
             writer.write("chunksPerTick=" + DEFAULT_CHUNKS_PER_TICK + "\n");
             writer.write("# Log every sampled column with its heightmap/temperature values.\n");
             writer.write("debug=" + debugFlag + "\n");

@@ -14,9 +14,10 @@ import net.minecraft.world.Heightmap;
 
 public final class SnowAccumulationHandler {
     private static final Random RANDOM = new Random();
-    private static final int CONFIG_CHECK_INTERVAL = 200;
+    private static final int CONFIG_CHECK_INTERVAL = 20;
 
-    private static int accumulationTickCounter = 0;
+    private static final int MAX_ATTEMPTS_PER_TICK = 256;
+    private static double accumulationCredit = 0.0D;
     private static int configCheckCounter = 0;
     private static boolean startupLogged = false;
 
@@ -52,40 +53,42 @@ public final class SnowAccumulationHandler {
             SnowAccumulationConfig.reloadIfChanged();
         }
 
-        accumulationTickCounter++;
-        if (accumulationTickCounter < SnowAccumulationConfig.getAccumulationSpeed()) {
+        // Fractional credit paces single-column increments smoothly instead of firing
+        // a burst of blocksPerChunk * chunksPerTick columns every accumulationSpeed ticks.
+        // Every increment touches exactly ONE column and adds exactly ONE layer.
+        accumulationCredit += SnowAccumulationConfig.getEffectiveAttemptsPerTick();
+        int attempts = (int) accumulationCredit;
+        if (attempts <= 0) {
             return;
         }
-        accumulationTickCounter = 0;
+        accumulationCredit -= attempts;
+        if (attempts > MAX_ATTEMPTS_PER_TICK) {
+            attempts = MAX_ATTEMPTS_PER_TICK;
+        }
 
         if (!world.isRaining()) {
             return;
         }
 
-        List<ServerPlayerEntity> players = world.getPlayers();
+        List<ServerPlayerEntity> players = world.players();
         if (players.isEmpty()) {
             return;
         }
 
-        ServerPlayerEntity player = players.get(RANDOM.nextInt(players.size()));
-        BlockPos playerPos = player.getBlockPos();
-        int playerChunkX = playerPos.getX() >> 4;
-        int playerChunkZ = playerPos.getZ() >> 4;
         int chunkRadius = SnowAccumulationConfig.getChunkRadius();
-        int chunksPerTick = SnowAccumulationConfig.getChunksPerTick();
-
-        for (int chunkIndex = 0; chunkIndex < chunksPerTick; chunkIndex++) {
+        for (int attempt = 0; attempt < attempts; attempt++) {
+            ServerPlayerEntity player = players.get(RANDOM.nextInt(players.size()));
+            BlockPos playerPos = player.blockPosition();
+            int playerChunkX = playerPos.getX() >> 4;
+            int playerChunkZ = playerPos.getZ() >> 4;
             int chunkX = playerChunkX + RANDOM.nextInt(chunkRadius * 2 + 1) - chunkRadius;
             int chunkZ = playerChunkZ + RANDOM.nextInt(chunkRadius * 2 + 1) - chunkRadius;
-            if (!world.isChunkLoaded(chunkX, chunkZ)) {
+            if (!world.hasChunk(chunkX, chunkZ)) {
                 continue;
             }
-
-            for (int blockIndex = 0; blockIndex < SnowAccumulationConfig.getBlocksPerChunk(); blockIndex++) {
-                int x = (chunkX << 4) + RANDOM.nextInt(16);
-                int z = (chunkZ << 4) + RANDOM.nextInt(16);
-                processColumn(world, x, z);
-            }
+            int x = (chunkX << 4) + RANDOM.nextInt(16);
+            int z = (chunkZ << 4) + RANDOM.nextInt(16);
+            processColumn(world, x, z);
         }
     }
 
@@ -128,9 +131,15 @@ public final class SnowAccumulationHandler {
         int layers = topState.get(SnowBlock.LAYERS);
         if (layers < 8) {
             world.setBlockState(topSnowPos, topState.with(SnowBlock.LAYERS, layers + 1), 3);
+
             return;
         }
 
+        // Vanilla before 1.19.3 unconditionally resets the top snow block to
+        // LAYERS=1 in its 1/16 ice-and-snow tick. Locking a completed 8-layer
+        // snow block in as a solid SNOW_BLOCK and putting a fresh 1-layer snow
+        // cap above it means vanilla's reset only touches the fresh cap (a
+        // no-op), so accumulated snow is never wiped and slow configs work.
         BlockPos newSnowPos = topSnowPos.up();
         if (!world.getBlockState(newSnowPos).isAir()) {
             return;
@@ -139,7 +148,9 @@ public final class SnowAccumulationHandler {
             return;
         }
 
+        world.setBlockState(topSnowPos, Blocks.SNOW_BLOCK.getDefaultState(), 3);
         world.setBlockState(newSnowPos, Blocks.SNOW.getDefaultState().with(SnowBlock.LAYERS, 1), 3);
+
     }
 
     private static BlockPos findTopSnowBlock(ServerWorld world, BlockPos startPos) {
@@ -154,11 +165,11 @@ public final class SnowAccumulationHandler {
         int totalLayers = 0;
         BlockPos current = topSnowPos;
         while (current.getY() > world.getBottomY()) {
-            BlockState state = world.getBlockState(current);
-            if (!isSnow(state)) {
+            int blockLayers = layerCount(world.getBlockState(current));
+            if (blockLayers == 0) {
                 break;
             }
-            totalLayers += state.get(SnowBlock.LAYERS);
+            totalLayers += blockLayers;
             current = current.down();
         }
         return totalLayers;
@@ -166,6 +177,14 @@ public final class SnowAccumulationHandler {
 
     private static boolean isSnow(BlockState state) {
         return state.getBlock() == Blocks.SNOW;
+    }
+
+    /** Layers from a snow layer block (1-8), a solid snow block (8), or nothing (0). */
+    private static int layerCount(BlockState state) {
+        if (isSnow(state)) {
+            return state.get(SnowBlock.LAYERS);
+        }
+        return state.is(Blocks.SNOW_BLOCK) ? 8 : 0;
     }
 
     private static float getBiomeTemperature(ServerWorld world, BlockPos pos) {
@@ -310,8 +329,9 @@ public final class SnowAccumulationHandler {
                     for (int z = (chunkZ << 4); z < (chunkZ << 4) + 16; z++) {
                         for (int y = minY; y < maxY; y++) {
                             BlockState state = world.getBlockState(cursor.set(x, y, z));
-                            if (isSnow(state)) {
-                                total += state.get(SnowBlock.LAYERS);
+                            int blockLayers = layerCount(state);
+                            if (blockLayers > 0) {
+                                total += blockLayers;
                             }
                         }
                     }

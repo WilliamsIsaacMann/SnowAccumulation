@@ -17,11 +17,14 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * snowAccumulationHeight gamerule (clamped to the vanilla maximum of 8).
  */
 public final class SnowAccumulationHandler {
-    private static final int CONFIG_CHECK_INTERVAL = 200;
+    private static final int CONFIG_CHECK_INTERVAL = 20;
     private static final int VANILLA_MAX_LAYERS = 8;
+    private static final double CAP_UNLOCK_CREDITS = 16.0D;
 
     private static int configCheckCounter = 0;
     private static int appliedCap = -1;
+    private static int rampCap = 1;
+    private static double capCredit = 0.0D;
 
     // In-game probe (GitHub Actions): -Dsnowaccumulation.testTicks=6000
     private static final int TEST_TICKS = Integer.getInteger("snowaccumulation.testTicks", 0);
@@ -51,8 +54,21 @@ public final class SnowAccumulationHandler {
         if (configCheckCounter >= CONFIG_CHECK_INTERVAL || appliedCap < 0) {
             configCheckCounter = 0;
             SnowAccumulationConfig.reloadIfChanged();
-            syncVanillaSnowCap(world, server);
         }
+
+        // Vanilla still decides WHERE and WHEN snow grows; we only unlock the
+        // layer cap gradually at the configured rate, one cap step at a time.
+        int targetCap = Math.max(1, Math.min(SnowAccumulationConfig.getMaxSnowHeight(), VANILLA_MAX_LAYERS));
+        if (rampCap > targetCap) {
+            rampCap = targetCap;
+        }
+        capCredit += SnowAccumulationConfig.getEffectiveAttemptsPerTick();
+        if (capCredit >= CAP_UNLOCK_CREDITS && rampCap < targetCap) {
+            int gained = (int) (capCredit / CAP_UNLOCK_CREDITS);
+            capCredit -= gained * CAP_UNLOCK_CREDITS;
+            rampCap = Math.min(targetCap, rampCap + gained);
+        }
+        syncVanillaSnowCap(world, server);
 
         if (TEST_TICKS > 0 && !testFinished) {
             runTestProbe(world, server);
@@ -60,7 +76,8 @@ public final class SnowAccumulationHandler {
     }
 
     private static void syncVanillaSnowCap(ServerLevel world, MinecraftServer server) {
-        int cap = Math.max(1, Math.min(SnowAccumulationConfig.getMaxSnowHeight(), VANILLA_MAX_LAYERS));
+        int cap = Math.max(1, Math.min(rampCap,
+                Math.min(SnowAccumulationConfig.getMaxSnowHeight(), VANILLA_MAX_LAYERS)));
         if (cap == appliedCap) {
             return;
         }
@@ -68,7 +85,9 @@ public final class SnowAccumulationHandler {
         ((GameRules.IntegerValue) world.getGameRules().getRule(GameRules.RULE_SNOW_ACCUMULATION_HEIGHT))
                 .set(cap, server);
         System.out.println("[Snow Accumulation] vanilla snow ticking enabled: snowAccumulationHeight=" + cap
-                + " (config maxSnowHeight=" + SnowAccumulationConfig.getMaxSnowHeight() + ")");
+                + " (config maxSnowHeight=" + SnowAccumulationConfig.getMaxSnowHeight()
+                + ", capUnlockRate=" + String.format("%.4f", SnowAccumulationConfig.getEffectiveAttemptsPerTick())
+                + " units/tick)");
     }
 
     private static float getBiomeTemperature(ServerLevel world, BlockPos pos) {

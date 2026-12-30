@@ -12,12 +12,12 @@ import java.nio.file.attribute.FileTime;
 public final class SnowAccumulationConfig {
     private static final Path CONFIG_DIR = Paths.get("config", "snowaccumulation");
     private static final Path CONFIG_FILE = CONFIG_DIR.resolve("config.txt");
-    private static final int CURRENT_CONFIG_VERSION = 3;
+    private static final int CURRENT_CONFIG_VERSION = 4;
     private static final int DEFAULT_MAX_SNOW_HEIGHT = 16;
-    private static final int DEFAULT_CHUNK_RADIUS = 10;
+    private static final int DEFAULT_CHUNK_RADIUS = 8;
     private static final int DEFAULT_ACCUMULATION_SPEED = 1;
     private static final int DEFAULT_BLOCKS_PER_CHUNK = 1;
-    private static final int DEFAULT_CHUNKS_PER_TICK = 28;
+    private static final int DEFAULT_CHUNKS_PER_TICK = 8;
 
     private static int maxSnowHeight = DEFAULT_MAX_SNOW_HEIGHT;
     private static int chunkRadius = DEFAULT_CHUNK_RADIUS;
@@ -61,16 +61,23 @@ public final class SnowAccumulationConfig {
 
             boolean oldInertDefaults = accumulationSpeed == 20 && blocksPerChunk == 1 && chunksPerTick == 1;
             boolean oldTunedDefaults = accumulationSpeed == 4 && blocksPerChunk == 8 && chunksPerTick == 4;
-            if (configVersion < CURRENT_CONFIG_VERSION && (oldInertDefaults || oldTunedDefaults)) {
+            boolean old413Defaults = accumulationSpeed == 1 && blocksPerChunk == 1 && chunksPerTick == 28;
+            if (configVersion < CURRENT_CONFIG_VERSION
+                    && (oldInertDefaults || oldTunedDefaults || old413Defaults)) {
                 writeDefaultConfig(maxSnowHeight, DEFAULT_CHUNK_RADIUS, debug);
                 lastModifiedTime = Files.getLastModifiedTime(CONFIG_FILE);
                 System.out.println("[Snow Accumulation] Migrated legacy default rate config ("
-                        + (oldInertDefaults ? "20/1/1" : "4/8/4") + " -> "
+                        + (oldInertDefaults ? "20/1/1" : oldTunedDefaults ? "4/8/4" : "1/1/28") + " -> "
                         + DEFAULT_ACCUMULATION_SPEED + "/" + DEFAULT_BLOCKS_PER_CHUNK + "/"
                         + DEFAULT_CHUNKS_PER_TICK + ", chunkRadius=" + DEFAULT_CHUNK_RADIUS + ").");
             }
 
-            System.out.println("[Snow Accumulation] Config reloaded from " + CONFIG_FILE + ".");
+            System.out.println("[Snow Accumulation] Config reloaded from " + CONFIG_FILE
+                    + " effectiveRate=" + String.format("%.4f", getEffectiveAttemptsPerTick())
+                    + " attempts/tick (speed=" + accumulationSpeed
+                    + ", blocksPerChunk=" + blocksPerChunk
+                    + ", chunksPerTick=" + chunksPerTick
+                    + ", chunkRadius=" + chunkRadius + ").");
         } catch (IOException exception) {
             System.err.println("[Snow Accumulation] Failed to load config: " + exception.getMessage());
         }
@@ -111,6 +118,11 @@ public final class SnowAccumulationConfig {
         return chunksPerTick;
     }
 
+    /** Single-column increment attempts per server tick, paced fractionally. */
+    public static synchronized double getEffectiveAttemptsPerTick() {
+        return (double) blocksPerChunk * (double) chunksPerTick / (double) accumulationSpeed;
+    }
+
     public static synchronized boolean isDebug() {
         return debug;
     }
@@ -131,11 +143,11 @@ public final class SnowAccumulationConfig {
             writer.write("maxSnowHeight=" + maxHeight + "\n");
             writer.write("# Radius in chunks around a random overworld player.\n");
             writer.write("chunkRadius=" + radius + "\n");
-            writer.write("# Server ticks between accumulation passes. Lower is faster.\n");
+            writer.write("# Divisor of the single-column attempt rate (higher = slower).\n");
             writer.write("accumulationSpeed=" + DEFAULT_ACCUMULATION_SPEED + "\n");
-            writer.write("# Random columns sampled inside each chosen chunk per pass.\n");
+            writer.write("# Rate multiplier: random columns sampled per chosen chunk.\n");
             writer.write("blocksPerChunk=" + DEFAULT_BLOCKS_PER_CHUNK + "\n");
-            writer.write("# Random chunks processed around the chosen player per pass.\n");
+            writer.write("# Rate multiplier: attempts are paced one column at a time.\n");
             writer.write("chunksPerTick=" + DEFAULT_CHUNKS_PER_TICK + "\n");
             writer.write("# Log every sampled column with its heightmap/temperature values.\n");
             writer.write("debug=" + debugFlag + "\n");
