@@ -23,7 +23,7 @@ public abstract class SnowTickChunkMixin {
                     value = "INVOKE",
                     target = "Lnet/minecraft/server/level/ServerLevel;setBlockAndUpdate"
                             + "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
-                    ordinal = 0
+                    ordinal = 1
             )
     )
     private boolean snow$keepDeepSnow(ServerLevel world, BlockPos pos, BlockState state) {
