@@ -20,10 +20,11 @@ public final class SnowVanillaResetGuard {
             BlockState current = world.getBlockState(pos);
             if (current.is(Blocks.SNOW)) {
                 skippedResets++;
-                if (current.getValue(SnowLayerBlock.LAYERS) > 1 && !logged) {
+                if (!logged) {
                     logged = true;
                     System.out.println("[Snow Accumulation] vanilla snow reset guard active"
-                            + " (keeps deep snow layers on pre-1.19.3)");
+                            + " (keeps snow layers on pre-1.19.3, currentLayers="
+                            + current.getValue(SnowLayerBlock.LAYERS) + ")");
                 }
                 if (skippedResets % 500 == 0) {
                     System.out.println("[Snow Accumulation] vanilla snow reset guard skipped " + skippedResets + " resets");
