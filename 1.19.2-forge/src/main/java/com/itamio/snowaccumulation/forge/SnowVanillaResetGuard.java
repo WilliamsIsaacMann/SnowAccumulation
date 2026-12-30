@@ -10,8 +10,22 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class SnowVanillaResetGuard {
     private static boolean logged = false;
     private static int skippedResets = 0;
+    private static final boolean[] traced = new boolean[10];
 
     private SnowVanillaResetGuard() {
+    }
+
+    public static void trace(int ordinal, BlockPos pos, BlockState newState, BlockState current) {
+        if (!traced[ordinal]) {
+            traced[ordinal] = true;
+            System.out.println("[Snow Accumulation][trace] ordinal=" + ordinal + " pos=" + pos
+                    + " new=" + newState + " current=" + current);
+        }
+        if (current.is(Blocks.SNOW) && current.getValue(SnowLayerBlock.LAYERS) > 1 && !traced[ordinal + 5]) {
+            traced[ordinal + 5] = true;
+            System.out.println("[Snow Accumulation][trace-DEEP] ordinal=" + ordinal + " pos=" + pos
+                    + " new=" + newState + " current=" + current);
+        }
     }
 
     public static boolean shouldReplace(Level world, BlockPos pos, BlockState newState) {
