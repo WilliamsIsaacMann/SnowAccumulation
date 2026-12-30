@@ -11,12 +11,12 @@ import java.nio.file.attribute.FileTime;
 public final class SnowAccumulationConfig {
     private static final Path CONFIG_DIR = Paths.get("config", "snowaccumulation");
     private static final Path CONFIG_FILE = CONFIG_DIR.resolve("config.txt");
-    private static final int CURRENT_CONFIG_VERSION = 4;
+    private static final int CURRENT_CONFIG_VERSION = 5;
     private static final int DEFAULT_MAX_SNOW_HEIGHT = 16;
     private static final int DEFAULT_CHUNK_RADIUS = 8;
-    private static final int DEFAULT_ACCUMULATION_SPEED = 1;
+    private static final int DEFAULT_ACCUMULATION_SPEED = 20;
     private static final int DEFAULT_BLOCKS_PER_CHUNK = 1;
-    private static final int DEFAULT_CHUNKS_PER_TICK = 8;
+    private static final int DEFAULT_CHUNKS_PER_TICK = 1;
 
     private static int maxSnowHeight = DEFAULT_MAX_SNOW_HEIGHT;
     private static int chunkRadius = DEFAULT_CHUNK_RADIUS;
@@ -61,12 +61,17 @@ public final class SnowAccumulationConfig {
             boolean oldInertDefaults = accumulationSpeed == 20 && blocksPerChunk == 1 && chunksPerTick == 1;
             boolean oldTunedDefaults = accumulationSpeed == 4 && blocksPerChunk == 8 && chunksPerTick == 4;
             boolean old413Defaults = accumulationSpeed == 1 && blocksPerChunk == 1 && chunksPerTick == 28;
+            boolean old414Defaults = accumulationSpeed == 1 && blocksPerChunk == 1 && chunksPerTick == 8;
             if (configVersion < CURRENT_CONFIG_VERSION
-                    && (oldInertDefaults || oldTunedDefaults || old413Defaults)) {
+                    && (oldInertDefaults || oldTunedDefaults || old413Defaults || old414Defaults ||
+                    (accumulationSpeed == DEFAULT_ACCUMULATION_SPEED
+                            && blocksPerChunk == DEFAULT_BLOCKS_PER_CHUNK
+                            && chunksPerTick == DEFAULT_CHUNKS_PER_TICK))) {
                 writeDefaultConfig(maxSnowHeight, DEFAULT_CHUNK_RADIUS, debug);
                 lastModifiedTime = Files.getLastModifiedTime(CONFIG_FILE);
                 System.out.println("[Snow Accumulation] Migrated legacy default rate config ("
-                        + (oldInertDefaults ? "20/1/1" : oldTunedDefaults ? "4/8/4" : "1/1/28") + " -> "
+                        + (oldInertDefaults ? "20/1/1" : oldTunedDefaults ? "4/8/4"
+                            : old413Defaults ? "1/1/28" : old414Defaults ? "1/1/8" : "20/1/1") + " -> "
                         + DEFAULT_ACCUMULATION_SPEED + "/" + DEFAULT_BLOCKS_PER_CHUNK + "/"
                         + DEFAULT_CHUNKS_PER_TICK + ", chunkRadius=" + DEFAULT_CHUNK_RADIUS + ").");
             }
@@ -136,7 +141,9 @@ public final class SnowAccumulationConfig {
             writer.write("# Uses Minecraft's own snow ticking; this mod only raises the layer cap.\n");
             writer.write("# maxSnowHeight: effective 1-8 via vanilla snowAccumulationHeight on 1.19.3+;\n");
             writer.write("# on older versions, existing vanilla snow layers grow up to maxSnowHeight.\n");
-            writer.write("# Values reload automatically while the server is running.\n");
+            writer.write("# Values reload automatically while the server is running.
+# Default 20/1/1 = 0.05 single-column layer increments per tick = 1 layer/second
+# in total across all loaded chunks; set blocksPerChunk=2 for ~2 layers/second.\n");
             writer.write("# maxSnowHeight counts snow layers; 8 layers equals one full block.\n");
             writer.write("configVersion=" + CURRENT_CONFIG_VERSION + "\n");
             writer.write("maxSnowHeight=" + maxHeight + "\n");

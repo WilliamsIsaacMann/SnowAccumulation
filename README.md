@@ -15,9 +15,11 @@ This mod only raises the maximum snow layer depth configured by the player.
   snow gamerule (vanilla caps natural snow at 1 layer). Vanilla still decides
   where and when snow starts across all ticked chunks; the mod only grows
   **existing** `minecraft:snow` columns up to `maxSnowHeight`, spread uniformly
-  across the player's chunk radius (default 10 chunks) at Snow! Real Magic! 1.19.2's
-  vanilla precipitation cadence of 1/16 per ticked chunk per tick
-  (`accumulationSpeed=1`, `blocksPerChunk=1`, `chunksPerTick=28`, `chunkRadius=10`).
+  across all loaded chunks (default `chunkRadius=8`) at a global total of
+  **1 single-column layer increment per second** (`accumulationSpeed=20`,
+  `blocksPerChunk=1`, `chunksPerTick=1` = 0.05 attempts/tick = 1 layer/s;
+  set `blocksPerChunk=2` for ~2 layers/s). Each increment is one column +1
+  layer, chosen uniformly at random across loaded chunks.
 
 ## Coverage and rate
 
@@ -64,12 +66,12 @@ For pre-1.19.3, `Snownee/SnowRealMagic` branch `1.19.2-forge` mirrors vanilla
 `ServerLevel.tickChunk` in `WorldTickHandler.tick` (`weatherTickSlowness=16`,
 i.e. 1/16 per ticked chunk per tick), adding one layer per precipitation call
 up to `snowAccumulationMaxLayers=8`, gated by `accumulatesDuringSnowstorm=true`
-/ `accumulatesDuringSnowfall=false` (thunderstorms only by default). Our legacy
-variants keep vanilla's own 1-layer snowfall plus 28 growth attempts/tick spread
-over `chunkRadius=10` (21×21 = 441 chunks; 28/441 ≈ 1/16 per chunk per tick =
-SRM's cadence) and measured ~2.29–2.36 avg layers after 8000 ticks, matching
-our modern variants' ~2.23–2.30. Both exceed vanilla's 1-layer pre-1.19.3 cap
-without bare-ground placement.
+/ `accumulatesDuringSnowfall=false` (thunderstorms only by default). As of 4.1.5, our legacy variants keep vanilla's own 1-layer snowfall plus a
+much slower, player-controlled default of **1 growth increment per second in
+total** (`20/1/1` = 0.05 attempts/tick, uniformly spread across all loaded
+chunks; `blocksPerChunk=2` gives ~2/s). Raise `blocksPerChunk` /
+`chunksPerTick` or lower `accumulationSpeed` to match SRM's 1/16-per-chunk
+cadence if desired.
 
 ## One layer at a time (no area batches)
 
@@ -83,10 +85,10 @@ Snow never appears in large-area batches or multi-layer jumps:
   per call, up to `min(snowAccumulationHeight, 8)`.
 - **Before 1.19.3**: `growSnowColumn` modifies **one** column per call —
   `LAYERS + 1`, or when the top layer reaches 8 it places one fresh
-  `LAYERS=1` snow block one Y level above it. At the default
-  `accumulationSpeed=1`, `blocksPerChunk=1`, `chunksPerTick=28`,
-  `chunkRadius=10`, at most 28 random columns per tick receive +1 layer,
-  spread across the 21×21 chunk area around the player.
+  `LAYERS=1` snow block one Y level above it. At the shipped default
+  `accumulationSpeed=20`, `blocksPerChunk=1`, `chunksPerTick=1`,
+  `chunkRadius=8`, fractional credit adds **1 layer per second in total**
+  (one random column, spread evenly across all loaded chunks), never a burst.
 
 The cap-1 vanilla control confirms there is no batch growth: with
 `snowAccumulationHeight=1`, mean depth stays ~1.00–1.05 layers per snowy
@@ -101,11 +103,15 @@ server is running):
 
 - `maxSnowHeight=16` — target snow depth in layers; effective cap is `1..8` on
   1.19.3+ via the vanilla gamerule, and up to 16 on older versions.
-- `chunkRadius=10`, `accumulationSpeed=1`, `blocksPerChunk=1`,
-  `chunksPerTick=28`, `debug` — legacy growth-scan controls (ignored on 1.19.3+).
-  `configVersion=3` migrations rewrite an untouched older default (`20/1/1` or
-  `4/8/4`, radius 8) to the SRM-cadence `1/1/28`, radius 10 defaults while
-  preserving `maxSnowHeight` and `debug`.
+- `chunkRadius=8`, `accumulationSpeed=20`, `blocksPerChunk=1`,
+  `chunksPerTick=1`, `debug` — growth pacing controls: effective rate =
+  `blocksPerChunk * chunksPerTick / accumulationSpeed` single-column layer
+  increments per tick (default 0.05 = 1 layer/second globally across all loaded
+  chunks; `blocksPerChunk=2` = ~2/s). On 1.19.3+ this same value paces the
+  gradual unlock of the vanilla `snowAccumulationHeight` gamerule; the mod
+  never places snow itself there. `configVersion=5` migrations rewrite untouched
+  older default rate combos (`20/1/1`, `4/8/4`, `1/1/28`, `1/1/8`) to the 1/s
+  default while preserving custom rates, `maxSnowHeight` and `debug`.
 
 ## Variants
 
