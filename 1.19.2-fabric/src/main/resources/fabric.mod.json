@@ -12,6 +12,9 @@
   },
   "license": "MPL-2.0",
   "environment": "*",
+  "mixins": [
+    "snowaccumulation.mixins.json"
+  ],
   "entrypoints": {
     "main": [
       "com.itamio.snowaccumulation.fabric.SnowAccumulationFabricMod"

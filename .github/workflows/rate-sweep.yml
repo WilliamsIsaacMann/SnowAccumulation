@@ -99,6 +99,7 @@ jobs:
           kill "$BOT_PID" 2>/dev/null || true
           kill "$(cat server/server.pid)" 2>/dev/null || true
           echo '=== rate-sweep result ==='
+          grep -q 'vanilla snow reset guard active' server/server.log || { echo 'FAIL: snow reset guard mixin did not apply'; exit 1; }
           grep -E 'SNOW_COVERAGE_BUCKET|SNOW_COVERAGE_SUMMARY|SNOW_ACCUMULATION_TEST_RESULT|Config reloaded|vanilla snow ticking enabled|\[test\] passes=' server/server.log | tail -20 || true
       - uses: actions/upload-artifact@v4
         if: always()

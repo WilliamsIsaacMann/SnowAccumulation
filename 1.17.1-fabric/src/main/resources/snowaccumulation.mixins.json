@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.itamio.snowaccumulation.mixin",
+  "compatibilityLevel": "JAVA_16",
+  "mixins": [
+    "SnowTickChunkMixin"
+  ],
+  "minVersion": "0.8",
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

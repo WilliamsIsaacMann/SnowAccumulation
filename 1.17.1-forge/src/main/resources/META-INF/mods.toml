@@ -54,3 +54,6 @@ description="Grows snow layers in snowy biomes while it rains."
     versionRange="[1.17.1,1.18)"
     ordering="NONE"
     side="BOTH"
+
+[[mixins]]
+config="snowaccumulation.mixins.json"

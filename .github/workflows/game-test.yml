@@ -137,6 +137,7 @@ jobs:
           grep 'SNOW_ACCUMULATION_TEST_RESULT:' server/server.log || true
           echo '=== progress (last 5) ==='
           grep 'Snow Accumulation\]\[test\]' server/server.log | tail -5 || true
+          if grep -q 'Mixin apply failed' server/server.log; then echo 'FAIL: mixin apply failed'; exit 1; fi
           grep -q 'SNOW_ACCUMULATION_TEST_RESULT: PASS' server/server.log
       - name: Dump diagnostics
         if: always()
@@ -285,6 +286,7 @@ jobs:
           kill "$(cat server/server.pid)" 2>/dev/null || true
           echo '=== result ==='
           grep 'SNOW_ACCUMULATION_TEST_RESULT:' server/server.log || true
+          if grep -q 'Mixin apply failed' server/server.log; then echo 'FAIL: mixin apply failed'; exit 1; fi
           grep -q 'SNOW_ACCUMULATION_TEST_RESULT: PASS' server/server.log
       - name: Dump diagnostics
         if: always()
