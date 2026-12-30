@@ -17,11 +17,15 @@ public final class SnowVanillaResetGuard {
         if (newState.getBlock() == Blocks.SNOW
                 && newState.get(SnowBlock.LAYERS) == 1) {
             BlockState current = world.getBlockState(pos);
-            if (current.getBlock() == Blocks.SNOW && current.get(SnowBlock.LAYERS) > 1) {
-                if (!logged) {
+            if (current.getBlock() == Blocks.SNOW) {
+                skippedResets++;
+                if (current.get(SnowBlock.LAYERS) > 1 && !logged) {
                     logged = true;
                     System.out.println("[Snow Accumulation] vanilla snow reset guard active"
                             + " (keeps deep snow layers on pre-1.19.3)");
+                }
+                if (skippedResets % 500 == 0) {
+                    System.out.println("[Snow Accumulation] vanilla snow reset guard skipped " + skippedResets + " resets");
                 }
                 return false;
             }
